@@ -8,7 +8,7 @@ import { build, replay, restingOn, verifyTurns } from './record.js';
 import { createKeys, hash, loadKey, loadPeople, seal } from './seal.js';
 
 const SETUP = '0'.repeat(32); // Meko asks for a conversation id even when there is none yet.
-const NEAR_MEMORY = 0.3;
+const NEAR_MEMORY = 0.55; // cosine; below this, claims about other things show up
 
 export class Book {
   constructor({ dir = '.whosaidgo', meko = new Meko(), clock = () => new Date().toISOString() } = {}) {
@@ -187,7 +187,7 @@ export class Book {
       this.meko.call('memory_search', { ...base, query: `${this.config.person} said (S1): what may be done`, limit: 100, filters: { kind: 'reading' } }),
     ]);
     const close = (near.results.memory ?? []).filter((m) => m.raw_similarity_score >= NEAR_MEMORY);
-    const heard = because.map((b) => ({ from: b.from, words: b.words, by: action.agent }));
+    const heard = because.map((b) => ({ from: b.from, words: b.words, by: action.agent, direct: true }));
     for (const m of close) {
       if (m.metadata?.kind === 'heard' && !heard.some((h) => h.words === m.metadata.words)) heard.push({ from: m.metadata.from, words: m.metadata.words, by: m.agent_id });
     }

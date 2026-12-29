@@ -61,24 +61,27 @@ function clauses(text) {
 function readClause(clause, { now, heardBy, agents = [] }) {
   let rest = ` ${clause} `;
   const take = (re) => { const m = rest.match(re); if (m) rest = rest.replace(m[0], ' '); return m; };
-  const rule = { effect: 'unclear', acts: [], needs: [] };
+  const rule = { effect: 'unclear', acts: [], needs: [], quotes: {} };
+  const quote = (part, m) => { rule.quotes[part] = m[0].trim(); };
   const has = (re) => re.test(clause);
 
   // Limits come out first, so their words are not mistaken for things.
-  if (take(/\b(just|only) (this|the|that) (one|once)\b|\b(just|only) once\b|\bthis once\b|\bone time( only)?\b|\bjust one\b|\bonly one\b/)) rule.count = 1;
+  const once = take(/\b(just|only) (this|the|that) (one|once)\b|\b(just|only) once\b|\bthis once\b|\bone time( only)?\b|\bjust one\b|\bonly one\b/);
+  if (once) { rule.count = 1; quote('count', once); }
   const beforeSeen = take(/\b(before|until|unless) i(?:'ve| have)? (?:\w+ )?(?:read|seen|checked|approved|say so|said so|ok|agree)\w*(?: (?:it|them|this|that))?|\b(?:ask|check with|tell) me (?:first|before)(?: [^.,]*)?|\bwithout asking(?: me)?/);
   const until = take(new RegExp(`\\b(?:until|by|before) (?:the end of )?${DAY_WORDS}`));
-  if (until) rule.until = parseDay(until[0], now);
+  if (until) { rule.until = parseDay(until[0], now); quote('until', until); }
   else if (take(/\bthis week\b/)) rule.until = parseDay('sunday', new Date(Date.parse(now) - 864e5).toISOString());
   const from = take(new RegExp(`\\b(?:from|after|starting) ${DAY_WORDS}`));
-  if (from) rule.from = parseDay(from[0], now);
+  if (from) { rule.from = parseDay(from[0], now); quote('from', from); }
   const money = take(/(?:\b(?:up to|no more than|not more than|at most|under|max(?:imum)?(?: of)?|for|costs?)\s+)?(?:\$\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?) (?:dollars|usd))(?: (in total|total|altogether|all in|each|per \w+))?/);
   if (money) {
+    quote('limit', money);
     rule.limit = Number((money[1] ?? money[2]).replace(/,/g, ''));
     rule.per = /each|per/.test(money[3] ?? '') ? 'each' : 'total';
   }
   const day = take(new RegExp(`\\b(?:for |on )?${DAY_WORDS}`));
-  if (day) rule.day = parseDay(day[0], now);
+  if (day) { rule.day = parseDay(day[0], now); quote('day', day); }
 
   // Who may use it. By default every agent of this person may.
   const named = agents.find((a) => new RegExp(`\\bonly ${a.toLowerCase()}\\b|^\\W*${a.toLowerCase()},? (can|may|only)\\b`).test(clause));
@@ -142,6 +145,7 @@ export function read(text, context) {
     if (last && onlyLimits) {
       // "Just this one." and "Only until Friday." belong to the sentence before them.
       for (const k of ['count', 'until', 'from', 'limit', 'per', 'day', 'agent']) if (rule[k] !== undefined) last[k] = rule[k];
+      Object.assign(last.quotes, rule.quotes);
       continue;
     }
     if (last && rule.effect === 'unclear' && !rule.acts.length) {

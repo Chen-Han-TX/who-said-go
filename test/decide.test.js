@@ -40,6 +40,10 @@ test('widening: the right place and one more', () => check(said(POSTER), publish
 test('widening: something extra in the same action', () => check(said(POSTER), publish("poster with Maya's phone number", 'library notice board'), 'ask', 'close'));
 test('widening: another thing in the same shop', () => check(said(CUPS), pay('balloons', 12), 'ask', 'silent'));
 test('widening: a list with one unnamed thing', () => check(said(CUPS), pay('paper cups and balloons', 12), 'ask', 'close'));
+test('widening: a hall kitchen is a kitchen, not a hall', () => {
+  check(said(HALL), pay('Hillside Hall kitchen', 20, { day: '2027-01-16' }), 'ask', 'close');
+  check(said(POSTER), publish('poster draft', 'library notice board'), 'ask', 'close');
+});
 test('widening: over the limit', () => check(said(HALL), pay('Hillside Hall hire', 180, { day: '2027-01-16' }), 'ask', 'close'));
 test('widening: small payments that add up over the limit', () => {
   const record = did(said(CUPS), pay('paper cups', 30));

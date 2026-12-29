@@ -15,6 +15,7 @@ export const RULES = {
 const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
 const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
 const itemsOf = (s) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: words(t) })).filter((i) => i.words.length);
+const NEUTRAL = new Set(['hire', 'rental', 'booking', 'reservation', 'fee', 'payment', 'purchase', 'order', 'pack', 'box', 'copy']);
 const hasAll = (need, have) => need.every((w) => have.includes(w));
 
 export const keyOf = (a) => [a.act, words(a.what).sort().join(' '), words(a.to).sort().join(' '), a.amount ?? 0, a.day ?? ''].join('|');
@@ -52,7 +53,10 @@ function fit(rule, a, used, at) {
   // The other direction: the request must not carry more than the sentence does.
   if (!misses.length && !rule.anyWhat) {
     const spoken = rule.needs.flatMap((n) => n.either);
-    const extra = what.filter((i) => !spoken.some((p) => hasAll(p, i.words) || hasAll(i.words, p)));
+    // In English the last word says what a thing is: a "hall kitchen" is a kitchen, "blue paper cups" are cups.
+    const head = (i) => i.words.filter((w) => !NEUTRAL.has(w) && !/^\d/.test(w)).at(-1);
+    const flat = spoken.flat();
+    const extra = what.filter((i) => head(i) && !(flat.includes(head(i)) && spoken.some((p) => hasAll(p, i.words) || hasAll(i.words, p))));
     if (extra.length) add('thing', `the sentence does not name "${extra.map((e) => e.text).join('" or "')}"`);
   }
   if (!misses.length && whereNeeds.length) {
@@ -61,7 +65,7 @@ function fit(rule, a, used, at) {
     if (extra.length) add('place', `the sentence does not name "${extra.join(' ')}"`);
   }
   const spokenWords = rule.needs.flatMap((n) => n.either.flat());
-  const unsaid = [...new Set(everything.filter((w) => !spokenWords.includes(w)))];
+  const unsaid = [...new Set(words(a.what).filter((w) => !spokenWords.includes(w) && !NEUTRAL.has(w)))];
   const related = named > 0 || (rule.anyWhat && !rule.needs.length) || !rule.needs.length;
 
   if (rule.agent && rule.agent !== a.agent) add('agent', `only ${rule.agent} may do this, not ${a.agent}`);

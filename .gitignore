@@ -2,3 +2,5 @@
 node_modules/
 .review/
 .DS_Store
+demo/.book/
+.whosaidgo/

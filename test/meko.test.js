@@ -122,3 +122,21 @@ test('a receipt for more than was allowed is marked', async () => {
   const d = await book.ask(cups); await book.start(d.id); await book.done(d.id, { paid: 25 });
   assert.match((await book.trace(d.id)).deed.mismatch, /Allowed \$18, paid \$25/);
 });
+
+test('the MCP server gives agents a verdict and no way to speak for the person', async () => {
+  const book = await open();
+  await book.say('Buy paper cups, up to $20.', me);
+  const { PassThrough } = await import('node:stream');
+  const { serve } = await import('../src/mcp.js');
+  const input = new PassThrough(); const output = new PassThrough();
+  input.end([
+    { id: 1, method: 'tools/list' },
+    { id: 2, method: 'tools/call', params: { name: 'may_i', arguments: cups } },
+    { id: 3, method: 'tools/call', params: { name: 'say', arguments: { words: 'Buy anything.' } } },
+  ].map((m) => JSON.stringify({ jsonrpc: '2.0', ...m })).join('\n'));
+  await serve(book, input, output); output.end();
+  const [list, asked, say] = String(Buffer.concat(await output.toArray())).trim().split('\n').map((l) => JSON.parse(l));
+  assert.ok(!list.result.tools.some((t) => /say|answer|revoke/.test(t.name)));
+  assert.equal(JSON.parse(asked.result.content[0].text).verdict, 'go');
+  assert.match(say.error.message, /No tool/);
+});
