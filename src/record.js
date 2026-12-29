@@ -5,26 +5,30 @@ import { decide } from './decide.js';
 // turns: [{ text, seal, shown, conversation }] in any order, as they come back from Meko.
 export function verifyTurns(turns, people, head) {
   const good = new Map(); const forged = [];
+  let damage = null;
+  if (!Number.isSafeInteger(head?.n) || head.n < 0 || typeof head.hash !== 'string') damage = 'Missing or invalid last entry reference.';
+  if (!people.keys?.judge || !people.keys?.[people.person] || people.keys.judge === people.keys[people.person]) damage = 'Missing or repeated public key.';
   for (const turn of turns) {
     let entry = null;
     try { entry = JSON.parse(turn.text); } catch { /* a turn without an entry */ }
     const who = entry?.kind === 'said' ? people.person : 'judge';
-    if (entry && entry.by === who && sealed(turn.text, turn.seal ?? '', people.keys[who]) && (entry.kind !== 'said' || entry.words === turn.shown)) {
+    if (entry && entry.by === who && sealed(turn.text, turn.seal ?? '', people.keys?.[who]) && (entry.kind !== 'said' || entry.words === turn.shown)) {
+      if (good.has(entry.n)) damage ??= `Entry ${entry.n} appears twice.`;
       good.set(entry.n, { entry, hash: hash(turn.text) });
     } else {
       forged.push({ words: turn.shown, conversation: turn.conversation, name: turn.agent, at: turn.at });
     }
   }
-  const entries = []; let prev = ''; let damage = null;
-  const last = Math.max(head?.n ?? 0, 0, ...good.keys());
-  for (let n = 1; n <= last; n++) {
-    const found = good.get(n);
-    if (!found) { damage ??= `Entry ${n} of ${last} is missing from Meko.`; continue; }
-    if (!damage && found.entry.prev !== prev) damage = `Entry ${n} does not follow entry ${n - 1}.`;
+  const entries = []; let prev = '';
+  const last = head?.n ?? 0;
+  for (const [n, found] of [...good].sort(([a], [b]) => a - b)) {
+    if (n !== entries.length + 1) damage ??= `Entry ${entries.length + 1} of ${last} is missing from Meko.`;
+    if (found.entry.prev !== prev) damage ??= `Entry ${n} does not follow entry ${n - 1}.`;
     prev = found.hash;
     entries.push(found.entry);
   }
-  if (!damage && head && good.get(head.n) && good.get(head.n).hash !== head.hash) damage = `Entry ${head.n} is not the one that was written.`;
+  if (entries.length < last) damage ??= `Entry ${entries.length + 1} of ${last} is missing from Meko.`;
+  if (entries.length !== last || prev !== head?.hash) damage ??= 'The last entry does not match the saved reference.';
   return { entries, forged, damage, tip: { n: last, hash: prev } };
 }
 
@@ -83,8 +87,8 @@ export function replay(entries) {
 }
 
 // A saved record holds the raw turns, the seals and the public keys. So a copy on disk can be checked
-// again from zero: no Meko, no network, and no trust in whoever saved it.
-export function fromSaved({ config, keys, head, turns, ...rest }) {
+// again from zero: no Meko, no network, using the keys and last entry supplied with the copy.
+export function fromSaved({ config, keys, head, turns, run, town, lookups }) {
   const { entries, forged, damage } = verifyTurns(turns, { person: config.person, keys }, head);
-  return { config, entries, ...build(entries, damage), forged, damage, replay: replay(entries), ...rest };
+  return { config, entries, ...build(entries, damage), forged, damage, replay: replay(entries), run, town, lookups };
 }

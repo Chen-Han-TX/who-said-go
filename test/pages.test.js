@@ -60,3 +60,39 @@ test('Postgres copy: rows are ready, and without a database it says so', async (
   assert.equal(rows(h).decided.length, h.deeds.length);
   await assert.rejects(copyTo(null, h), /not connected/);
 });
+
+test('saved fields cannot replace verification results', () => {
+  const saved = load('');
+  saved.turns = saved.turns.filter((t) => !t.text || JSON.parse(t.text).n !== saved.head.n);
+  assert.ok(fromSaved({ ...saved, damage: null, replay: [], deeds: [] }).damage);
+});
+
+test('missing or stale heads and repeated entries fail', () => {
+  const saved = load('');
+  const first = saved.turns.find((t) => t.text && JSON.parse(t.text).n === 1);
+  assert.ok(fromSaved({ ...saved, head: null }).damage);
+  assert.ok(fromSaved({ ...saved, head: { n: 0, hash: '' } }).damage);
+  assert.ok(fromSaved({ ...saved, turns: [...saved.turns, first] }).damage);
+  assert.equal(fromSaved({ ...saved, turns: saved.turns.reverse() }).damage, null);
+});
+
+test('outside copies must match each sealed receipt once', () => {
+  const h = fromSaved(load(''));
+  const [first] = h.town.payments;
+  h.town.payments.push(first);
+  assert.equal(compare(h).allFit, false);
+  h.town.payments.pop();
+  first.to = 'Another shop';
+  assert.equal(compare(h).allFit, false);
+});
+
+test('untrusted words stay text in both reports', () => {
+  const saved = load('');
+  const words = '<img src=x onerror=alert(1)>';
+  saved.turns.push({ shown: words });
+  const h = fromSaved(saved);
+  for (const html of [page(h), report(h)]) {
+    assert.ok(html.includes('&lt;img'));
+    assert.ok(!html.includes(words));
+  }
+});

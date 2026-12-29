@@ -48,9 +48,9 @@ ${texts.length ? `<h2>Published and sent</h2>${table(['', 'What', `${esc(person)
 ${not.length ? `<h2>Not done</h2>${table(['', 'What an agent wanted', 'Why it did not happen'], not.map((d) => row(d, [`${esc(d.agent)} wanted to ${esc(deedWords(d.action))}${d.rule === 'repeat' ? ' again' : ''}.${status(d, h).answer?.yes ? ` <strong>${esc(person)} said yes, and nobody has used it.</strong>` : ''}`, whyNot(d, h)])))}` : ''}
 ${h.blocked.length || books?.refused.length ? `<h2>Stopped at the door</h2><ul>${h.blocked.map((b) => `<li>${esc(blockedLine(b, h))}</li>`).join('')}${(books?.refused ?? []).map((r) => `<li>${esc(r.from === 'unknown' ? 'Someone' : r.from)} went to the bank directly and tried to ${esc(r.tried)}${r.body?.bill ? ` bill ${esc(r.body.bill)}` : ''}. The bank refused. This comes from the bank's own list.</li>`).join('')}</ul>` : ''}
 <section class="keep"><h2>How this was checked</h2><ul>
-<li>${h.damage ? `<strong>${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. Each has a number and a seal. None is missing, and none was changed.`}</li>
+<li>${h.damage ? `<strong>${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. The chain matches the supplied keys and last entry. This cannot prove the copy is complete or who owns the keys.`}</li>
 <li>Only words with ${esc(person)}'s own seal count as permission. E-mails, web pages and other agents do not.${h.forged.length ? ` ${count(h.forged.length, 'message')} used ${esc(person)}'s name without the seal and ${h.forged.length === 1 ? 'was' : 'were'} not counted: <q class="plain">${h.forged.map((f) => esc(f.words)).join('</q>, <q class="plain">')}</q>` : ''}</li>
-<li>All decisions follow fixed rules. We ran them again for this report: ${same} of ${h.replay.length} gave the same answer.</li></ul>
+<li>Using the saved rules, ${same} of ${h.replay.length} decisions matched on verdict, rule and sentence.</li></ul>
 <h2>What this report cannot tell you</h2><ul>
 <li>What an agent did with a tool that is not behind the gate.</li>
 <li>Whether someone who controls the computer took the keys. Compare the money with your bank statement.</li></ul>

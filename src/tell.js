@@ -1,3 +1,4 @@
+import { hash } from './seal.js';
 // Says the record in plain English. The audit page and the printed report both use this.
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
@@ -85,9 +86,12 @@ export function compare(h) {
   if (!h.town) return null;
   const { payments, posts, letters, refused } = h.town;
   const say = (x) => (x.items ? `${usd(x.amount)} to ${x.to} for ${x.items} (bill ${x.bill})` : `A text on the ${x.to}`.replace('A text on the parents', "A message to the parents"));
+  const seen = new Set();
   const rows = [...payments, ...posts, ...letters].sort((a, b) => a.at.localeCompare(b.at)).map((x) => {
-    const deed = h.deeds.find((d) => x.ref.endsWith(`-${d.id}`) && d.state === 'done');
-    const fits = Boolean(deed) && (x.items ? deed.paid === x.amount && deed.action.bill === x.bill : deed.action.text === x.text && deed.action.to === x.to);
+    const act = payments.includes(x) ? 'pay' : posts.includes(x) ? 'publish' : 'send';
+    const deed = h.deeds.find((d) => x.ref.endsWith(`-${d.id}`) && d.state === 'done' && d.action.act === act);
+    const fits = Boolean(deed) && !seen.has(deed) && deed.receipt?.hash === hash(JSON.stringify(x, null, 2));
+    seen.add(deed);
     return { at: x.at, words: say(x), deed, fits };
   });
   const missing = h.deeds.filter((d) => d.state === 'done' && ['pay', 'publish', 'send'].includes(d.action.act) && !rows.some((r) => r.deed === d));

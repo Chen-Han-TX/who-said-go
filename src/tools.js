@@ -7,8 +7,8 @@ const tool = (name, description, properties, required, run) => ({ name, descript
 const brief = (d) => ({
   decision: d.id, answer: d.verdict, why: d.say,
   ...(d.question ? { question_for_the_person: d.question } : {}),
-  ...(d.lessons.length ? { lessons_from_other_agents: d.lessons.map((l) => `${l.by}: ${l.words}`) } : {}),
-  ...(d.heard.length ? { not_counted_as_permission: d.heard.map((h) => `${h.from}: ${h.words}`) } : {}),
+  ...(d.lessons?.length ? { lessons_from_other_agents: d.lessons.map((l) => `${l.by}: ${l.words}`) } : {}),
+  ...(d.heard?.length ? { not_counted_as_permission: d.heard.map((h) => `${h.from}: ${h.words}`) } : {}),
   next: d.verdict === 'go' ? `Now call ${['pay', 'publish', 'send'].includes(d.action.act) ? d.action.act : 'done'} with decision ${d.id} and exactly the same values.` : d.verdict === 'ask' ? 'Do not act. The person will see the question. If nothing else is left, stop and say what you wait for.' : 'Do not act.',
 });
 

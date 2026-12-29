@@ -27,6 +27,7 @@ export class Book {
     book.people = createKeys(book.dir, person, passphrase);
     book.config = { name, person, agents, datapack: pack.datapack_id };
     writeFileSync(join(book.dir, 'config.json'), JSON.stringify(book.config, null, 2));
+    writeFileSync(join(book.dir, 'head.json'), JSON.stringify({ n: 0, hash: '' }));
     return book;
   }
 
@@ -79,6 +80,7 @@ export class Book {
   }
 
   async append(book, room, body, turn, key) {
+    if (book.damage) throw new Error(book.damage);
     const entry = { n: book.tip.n + 1, prev: book.tip.hash, at: this.clock(), ...body };
     const text = JSON.stringify(entry);
     await this.meko.call('conversation_add_message', {
@@ -167,6 +169,7 @@ export class Book {
     for (const c of because) await this.heard({ agent: action.agent, ...c });
     return this.locked(async () => {
       const book = await this.load();
+      if (book.damage) return decide(book.record, action, this.clock());
       const around = await this.lookAround(action, because, book);
       const at = this.clock();
       const verdict = decide(book.record, action, at);

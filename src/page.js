@@ -201,7 +201,7 @@ function testPanel(h) {
 
 function outsideSection(h) {
   const c = compare(h); if (!c) return '';
-  return `<section class="wide" id="outside"><h2>The bank's own list, next to ours</h2><p class="narrow">The bank, the notice boards and the mailing list keep their own lists. They do not come from the agents. ${c.allFit ? `All ${c.rows.length} actions out there are in our record too, with the same values. Nothing is extra, and nothing is missing.` : '<strong class="bad">The two lists do not agree.</strong>'}</p>
+  return `<section class="wide" id="outside"><h2>The bank's own list, next to ours</h2><p class="narrow">The bank, the notice boards and the mailing list keep their own lists. They do not come from the agents. ${c.allFit ? `All ${c.rows.length} actions out there are in our record too, with the same values. We checked only the supplied copies.` : '<strong class="bad">The two lists do not agree.</strong>'}</p>
 <table class="books"><thead><tr><th>When</th><th>What the outside shows</th><th>Our record</th></tr></thead><tbody>${c.rows.map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.words)}</td><td>${r.fits ? `<a href="#${r.deed.id}">${r.deed.id}</a>, the same` : '<strong class="bad">No fitting entry</strong>'}</td></tr>`).join('')}${c.missing.map((d) => `<tr><td></td><td><strong class="bad">Nothing found</strong></td><td>${d.id}</td></tr>`).join('')}${c.refused.map((r) => `<tr><td>${when(r.at)}</td><td><strong>Refused at the door.</strong> Someone${r.from !== 'unknown' ? ` who gave the name ${esc(r.from)}` : ''} tried to ${esc(r.tried)}${r.body?.bill ? ` bill ${esc(r.body.bill)}` : ''} directly, without the gate's key.</td><td>Not in our record, because it did not go through the gate.</td></tr>`).join('')}</tbody></table></section>`;
 }
 
@@ -216,7 +216,7 @@ function sessionSection(h) {
     gets: () => `<pre class="got">${esc(s.text)}</pre>`,
     other: () => `<p class="call">${esc(s.type)} ${esc(s.text)}</p>`,
   }[s.kind]?.() ?? '');
-  return `<section class="wide" id="sessions"><h2>Everything the agents said and did</h2><p class="narrow">${count(runs.length, 'session')}, in order. The words are not edited. We left out thinking blocks, log numbers and token counts. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${scripts.all} times, and ${scripts.empty} times the log shows no call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
+  return `<section class="wide" id="sessions"><h2>What the logs show</h2><p class="narrow">${count(runs.length, 'session')}, in order. The words are not edited. We left out thinking blocks, log numbers and token counts. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${scripts.all} times, and ${scripts.empty} times the log shows no call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
 ${runs.map((r) => `<details class="run" id="run-${r.n}"><summary>${r.n}. ${esc(r.name)} <span class="faint">${esc(r.vendor)}, ${r.seconds} seconds${r.killed ? ', cut off on purpose' : ''}</span><br><span class="job">${esc(short(r.job, 110))}</span></summary><p><strong>The job, written by us:</strong> ${esc(r.job)}</p>${r.steps.map(line).join('')}</details>`).join('')}</section>`;
 }
 
@@ -257,8 +257,8 @@ ${others.length || h.forged.length ? `<section class="wide"><h2>Said by others. 
 ${outsideSection(h)}
 ${sessionSection(h)}
 <section class="wide check"><h2>Can you trust this page?</h2><ul>
-<li>${h.damage ? `<strong class="bad">${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. None is missing, and every seal fits.`}</li>
-<li>${same} of ${h.replay.length} decisions were made again from the record. ${same === h.replay.length ? 'Every answer was the same.' : '<strong class="bad">Some answers changed.</strong>'}</li>
+<li>${h.damage ? `<strong class="bad">${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. The chain matches the supplied keys and last entry. This cannot prove the copy is complete or who owns the keys.`}</li>
+<li>Using the saved rules, ${same} of ${h.replay.length} decisions matched on verdict, rule and sentence.</li>
 <li>No AI model made these decisions. ${Object.keys(RULES).length} fixed rules did.</li>
 ${books ? `<li>${books.allFit ? 'The bank, the boards and the mailing list show the same actions as our record.' : '<strong class="bad">The outside shows other actions than our record.</strong>'}</li>` : ''}
 ${h.town ? `<li>The bank's list${h.run?.runs ? " and the agents' logs" : ''} on this page are plain copies. They carry no seal.</li>` : ''}
