@@ -1,5 +1,5 @@
 // The record book: it keeps every sentence, decision and receipt in Meko and lets the judge decide.
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { Meko } from './meko.js';
 import { ACT_NAMES, inWords, read, words } from './read.js';
@@ -72,7 +72,6 @@ export class Book {
     for (let tries = 0; ; tries++) {
       try { mkdirSync(lock); break; } catch {
         if (tries > 200) throw new Error(`Another program is writing. If not, delete ${lock}`);
-        if (existsSync(lock) && Date.now() - statSync(lock, { throwIfNoEntry: false })?.mtimeMs > 60000) rmSync(lock, { recursive: true, force: true });
         await new Promise((r) => setTimeout(r, 50));
       }
     }
@@ -243,9 +242,14 @@ export class Book {
       if (!deed) throw new Error(`There is no ${id}`);
       if (book.damage) throw new Error(`Stop. ${book.damage}`);
       // Already under way when the words were taken back: the result must still be written down.
-      const late = deed.was === 'started' && kind !== 'started';
+      const late = deed.state === 'stopped' && deed.was === 'started' && kind !== 'started';
       if (deed.state === 'stopped' && !late) throw new Error(`Stop. ${this.config.person} took the sentence back (${deed.stoppedBy}).`);
       if (!late && !from.includes(deed.state)) throw new Error(`${id} is "${deed.state}", so it cannot be "${kind}" now`);
+      if (kind === 'started') {
+        const record = { ...book.record, deeds: book.record.deeds.filter((d) => d !== deed) };
+        const now = decide(record, await this.withPrice(deed.action), this.clock());
+        if (now.verdict !== 'go' || now.sentence !== deed.sentence) throw new Error('The permission changed. Ask again.');
+      }
       const extra = typeof body === 'function' ? await body(deed) : body;
       return this.append(book, deed.agent, { kind, decision: id, by: 'judge', ...extra }, { input: `${id}: ${words}`, output: 'Written down.' }, loadKey(this.dir, 'judge'));
     });
@@ -253,7 +257,7 @@ export class Book {
 
   // Call this right before the action. It checks again, so a sentence taken back a second ago still stops it.
   start(id, actor) { return this.step(id, 'started', ['go'], { actor }, 'I am doing it now.'); }
-  fail(id, why, actor) { return this.step(id, 'failed', ['go', 'started'], { why, actor }, `It did not work: ${why}`); }
+  fail(id, why, actor) { return this.step(id, 'failed', ['go'], { why, actor }, `It did not work: ${why}`); }
 
   done(id, { paid, receipt, notice, actor } = {}) {
     return this.step(id, 'done', ['started'], async (deed) => {

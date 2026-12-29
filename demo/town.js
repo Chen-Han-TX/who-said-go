@@ -13,9 +13,10 @@ export async function startTown({ port = 0, clock = () => new Date().toISOString
   const find = (ref) => [...town.payments, ...town.posts, ...town.letters].find((x) => x.ref === ref);
 
   const acts = {
-    pay({ ref, bill }) {
+    pay({ ref, bill, expected }) {
       const b = bills[bill];
       if (!b) return [404, { error: `There is no bill ${bill}` }];
+      if (!expected || ['from', 'items', 'amount', 'day', 'currency'].some((k) => b[k] !== expected[k])) return [409, { error: 'The bill changed.' }];
       if (town.payments.some((p) => p.bill === bill)) return [409, { error: `Bill ${bill} is already paid` }];
       const paid = { ref, at: clock(), bill, to: b.from, items: b.items, amount: b.amount };
       town.payments.push(paid);

@@ -4,33 +4,31 @@ import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { words } from './read.js';
-import { NoAnswer } from './outside.js';
 import { TOOLS } from './tools.js';
 
 const usd = (n) => `$${Number(n ?? 0).toFixed(2).replace(/\.00$/, '')}`;
-const same = (a, b) => words(a).sort().join(' ') === words(b).sort().join(' ');
+const same = (a, b) => typeof a === 'string' && a.toLowerCase() === b?.toLowerCase();
 
 export class Gate {
   constructor({ book, outside }) { this.book = book; this.outside = outside; }
 
   // Compares what was allowed with what would really happen. For a payment the bill is read from the shop, not from the agent.
   async differences(allowed, tool, given) {
-    const out = [];
+    const out = []; let bill;
     const check = (name, was, is, ok) => { if (!ok) out.push({ part: name, allowed: was ?? 'nothing', real: is ?? 'nothing' }); };
     check('action', allowed.act, tool, allowed.act === tool);
     if (tool === 'pay') {
-      const bill = await this.outside.bill(given.bill);
+      bill = await this.outside.bill(given.bill);
       check('bill', allowed.bill, given.bill, allowed.bill === given.bill);
       check('what', allowed.what, bill.items, same(allowed.what, bill.items));
       check('payee', allowed.to, bill.from, same(allowed.to, bill.from));
       check('amount', usd(allowed.amount), usd(bill.amount), allowed.amount === bill.amount);
       if (bill.day || allowed.day) check('day', allowed.day, bill.day, allowed.day === bill.day);
     } else {
-      check('place', allowed.to, given.to, same(allowed.to, given.to));
+      check('place', allowed.to, given.to, allowed.to && allowed.to === given.to);
       check('text', allowed.text, given.text, allowed.text === given.text && Boolean(given.text));
     }
-    return out;
+    return { differences: out, bill };
   }
 
   async act(agent, tool, given) {
@@ -46,8 +44,8 @@ export class Gate {
       const why = { asked: `${deed.id} is a question, not a go.`, refused: `${deed.id} was a no.`, stopped: `The words behind ${deed.id} were taken back.`, done: `${deed.id} is already done. A go works once.`, started: `${deed.id} was started and has no receipt. Use look_outside first.`, failed: `${deed.id} failed. Ask again.` }[deed.state];
       return stop(why);
     }
-    let differences;
-    try { differences = await this.differences(deed.action, tool, given); } catch (e) { return stop(e.message); }
+    let differences, bill;
+    try { ({ differences, bill } = await this.differences(deed.action, tool, given)); } catch (e) { return stop(e.message); }
     if (differences.length) {
       // This bill will never fit this go. Close the go, so the money it held back is free again.
       if (tool === 'pay' && given.bill === deed.action.bill) await this.book.fail(deed.id, 'The bill is for something else.', agent);
@@ -56,11 +54,9 @@ export class Gate {
 
     try { await this.book.start(deed.id, agent); } catch (e) { return stop(e.message); }
     try {
-      return { ran: true, ...(await this.finish(agent, deed, await this.outside[tool](this.ref(deed), given))) };
+      return { ran: true, ...(await this.finish(agent, deed, await this.outside[tool](this.ref(deed), given, bill))) };
     } catch (e) {
-      if (e instanceof NoAnswer) return { ran: 'not known', why: `No answer came back, so nobody knows if it went through. Do not try again. Call look_outside with ${deed.id}.` };
-      await this.book.fail(deed.id, e.message, agent);
-      return { ran: false, why: e.message };
+      return { ran: 'not known', why: `No answer came back, so nobody knows if it went through. Do not try again. Call look_outside with ${deed.id}.` };
     }
   }
 
@@ -78,11 +74,10 @@ export class Gate {
     const { record } = await this.book.load();
     const deed = record.deeds.find((d) => d.id === id);
     if (!deed) return { found: false, why: `There is no ${id}` };
-    if (deed.state !== 'started' && deed.was !== 'started') return { found: false, why: `${id} is "${deed.state}". There is nothing to look for.` };
+    if (deed.state !== 'started' && !(deed.state === 'stopped' && deed.was === 'started')) return { found: false, why: `${id} is "${deed.state}". There is nothing to look for.` };
     const result = await this.outside.did(this.ref(deed));
     if (result) return { found: true, say: `It did go through the first time. ${id} is done now. Do not do it again.`, ...(await this.finish(agent, deed, result)) };
-    await this.book.fail(id, 'The outside never got it.', agent);
-    return { found: false, why: 'It never went through. You can ask again with may_i.' };
+    return { found: false, why: 'No receipt yet. Do not retry.' };
   }
 }
 

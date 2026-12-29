@@ -112,3 +112,45 @@ test('MCP: an agent has no tool to speak for the person, no keys, and cannot use
   assert.equal(say.result.isError, true);
   assert.equal((await fetch(w.gate.url, { headers: { authorization: 'Bearer nobody' } })).status, 401);
 });
+
+async function ready() {
+  const w = await world(CUPS);
+  w.arrives('shopAgain', ['C-2']);
+  const request = { ...cups, bill: 'C-2' };
+  const { decision } = await w.call('Otto', 'may_i', request);
+  return { w, request, decision, pay: () => w.call('Otto', 'pay', { decision, bill: request.bill }) };
+}
+
+test('the shop checks the bill at payment', async () => {
+  const { w, pay } = await ready();
+  const start = w.book.start.bind(w.book);
+  w.book.start = async (...args) => {
+    await start(...args);
+    w.town.town.bills['C-2'] = { ...w.town.town.bills['C-2'], amount: 900 };
+  };
+  await pay();
+  assert.equal(w.town.town.payments.length, 0);
+});
+
+test('receipt write failure keeps the payment pending', async () => {
+  const { w, pay, request, decision } = await ready();
+  w.book.done = async () => { throw new Error('disk full'); };
+  assert.equal((await pay()).ran, 'not known');
+  delete w.book.done;
+  assert.equal((await w.call('Otto', 'may_i', { ...request, again: true })).answer, 'no');
+  assert.equal((await w.call('Juno', 'look_outside', { decision })).found, true);
+});
+
+test('a later ban stops an open go', async () => {
+  const { w, pay } = await ready();
+  await w.say("Don't buy paper cups.", 'Otto');
+  assert.equal((await pay()).ran, false);
+  assert.equal(w.town.town.payments.length, 0);
+});
+
+test('an empty lookup cannot release an in-flight payment', async () => {
+  const { w, decision } = await ready();
+  await w.book.start(decision, 'Otto');
+  await w.call('Juno', 'look_outside', { decision });
+  assert.equal((await w.book.trace(decision)).deed.state, 'started');
+});

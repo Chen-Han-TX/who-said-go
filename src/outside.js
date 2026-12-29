@@ -16,7 +16,7 @@ export function townAdapter({ url, key }) {
     bill: (id) => call('GET', `/bills/${encodeURIComponent(id)}`),
     inbox: (agent) => call('GET', `/inbox/${encodeURIComponent(agent)}`),
     did: (ref) => call('GET', `/did/${encodeURIComponent(ref)}`),
-    pay: (ref, { bill }) => call('POST', '/pay', { ref, bill }),
+    pay: (ref, { bill }, expected) => call('POST', '/pay', { ref, bill, expected }),
     publish: (ref, { to, text }) => call('POST', '/publish', { ref, to, text }),
     send: (ref, { to, text }) => call('POST', '/send', { ref, to, text }),
   };

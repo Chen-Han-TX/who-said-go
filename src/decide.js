@@ -109,7 +109,11 @@ export function decide(record, a, at) {
   const out = (verdict, rule, say, more = {}) => ({ verdict, rule, say, steps, ...more });
   if (record.damage) return out('ask', 'damaged', `Stop. ${record.damage}`, { question: 'The record looks damaged. Can you look at it?' });
 
-  const same = !a.again && record.deeds.find((d) => ['started', 'done'].includes(d.state) && keyOf(d.action) === keyOf(a));
+  const same = record.deeds.find((d) => {
+    const pending = d.state === 'started' || (d.state === 'stopped' && d.was === 'started');
+    return (pending || (!a.again && d.state === 'done')) && (keyOf(d.action) === keyOf(a)
+      || (a.act === 'pay' && a.bill && d.action.bill === a.bill));
+  });
   if (same) {
     return same.state === 'done'
       ? out('no', 'repeat', `Already done as ${same.id}. Do not do it again.`, { repeats: same.id })
