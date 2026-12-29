@@ -5,3 +5,7 @@ node_modules/
 demo/.book/
 .whosaidgo/
 demo/.real/
+film/voice/
+film/*.mp4
+film/work/
+film/*.wav

@@ -1,0 +1,75 @@
+// The three drawn cards. Same look as the page: light ground, dark ink, blue only for Maya's words.
+export function cards({ $, clamp, ease, mix }) {
+  const INK = '#16201c', SOFT = '#5b6762', LINE = '#cfd6d2', NO = '#a92a1d', GO = '#176b43', BLUE = '#1a3fb0';
+  const svg = (id, inside) => { $(id).innerHTML = `<svg viewBox="0 0 1920 930">${inside}</svg>`; return (q) => $(id).querySelector(`[data-n="${q}"]`); };
+  const box = (n, x, y, w, h, inside = '', more = '') => `<g data-n="${n}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#fff" stroke="${INK}" stroke-width="3" ${more}/>${inside}</g>`;
+  const word = (x, y, text, size = 40, more = '') => `<text x="${x}" y="${y}" font-size="${size}" ${more}>${text}</text>`;
+  const pop = (el, k, dy = 18) => { k = ease(k); el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px)`; };
+  const trace = (el, k) => { const n = el.getTotalLength(); el.style.strokeDasharray = `${n} ${n}`; el.style.strokeDashoffset = n * (1 - ease(k)); el.style.opacity = k > 0 ? 1 : 0; };
+
+  // 1. What we said gets lost, and the actions stay.
+  const chat = (n, x, title, inside) => box(n, x, 90, 540, 390, `<path d="M${x} 162h540" stroke="${LINE}" stroke-width="3"/>${word(x + 30, 140, title, 36, 'font-weight="650"')}${inside}`);
+  const deeds = ['Paid $120', 'Posted a notice', 'Sent a message'];
+  const lost = svg('lost', chat('a', 90, 'Chat with Claude', `<g data-n="said">${['You can book', 'Hillside Hall for', 'Saturday the 16th,', 'up to $150.'].map((w, i) => word(120, 232 + i * 66, w, 54, 'class="voice"')).join('')}</g>`)
+    + [['b', 690, 'New chat, next day'], ['c', 1290, 'Chat with Codex']].map(([n, x, t]) => chat(n, x, t, `<g data-n="${n}1">${word(x + 30, 250, 'What did Maya', 44, `fill="${SOFT}" style="fill:${SOFT}"`)}${word(x + 30, 306, 'say again?', 44, `style="fill:${SOFT}"`)}</g>`)).join('')
+    + deeds.map((d, i) => box(`d${i}`, 90 + i * 600, 580, 540, 110, word(120 + i * 600, 650, d, 46, 'font-weight="650"'))).join('')
+    + deeds.map((_, i) => `<g data-n="q${i}">${word(120 + i * 600, 780, 'Who allowed this?', 46, `font-weight="650" style="fill:${NO}"`)}</g>`).join(''));
+
+  // 2. Four agents, one memory. The key picture.
+  const agents = [['Otto', 'Claude', 90], ['Pip', 'Claude', 285], ['Iris', 'Codex', 480], ['Juno', 'Codex', 675]];
+  const items = ["Maya's words", 'Every decision', 'Lessons', 'Price list', 'Receipts'];
+  const GX = 760, MX = 1180, mid = (y) => y + 72;
+  const share = svg('share',
+    agents.map(([, , y], i) => `<path data-n="l${i}" d="M430 ${mid(y)}C600 ${mid(y)} 600 ${330 + i * 46} ${GX} ${330 + i * 46}" fill="none" stroke="${INK}" stroke-width="5"/>`).join('')
+    + `<path data-n="gm" d="M${GX + 160} 300H${MX}" stroke="${INK}" stroke-width="9" fill="none"/>`
+    + `<path data-n="go" d="M${GX + 160} 560C1060 560 1060 770 ${MX} 770" stroke="${INK}" stroke-width="5" fill="none"/>`
+    + [0, 1, 2].map((i) => `<g data-n="no${i}"><path d="M260 ${agents[i][2] + 144}v51" stroke="${SOFT}" stroke-width="5" stroke-dasharray="8 8"/><path d="M238 ${agents[i][2] + 148}l44 43m0-43l-44 43" stroke="${NO}" stroke-width="8" stroke-linecap="round"/></g>`).join('')
+    + agents.map(([name, maker, y], i) => box(`a${i}`, 90, y, 340, 144, `${word(120, y + 62, name, 50, 'font-weight="700"')}<g data-n="v${i}">${word(120, y + 114, maker, 40, `style="fill:${SOFT}"`)}</g>`)).join('')
+    + box('gate', GX, 230, 160, 420, `${word(GX + 80, 430, 'The', 42, 'font-weight="700" text-anchor="middle" style="fill:#fff"')}${word(GX + 80, 482, 'gate', 42, 'font-weight="700" text-anchor="middle" style="fill:#fff"')}`).replace('fill="#fff" stroke', `fill="${INK}" stroke`)
+    + box('meko', MX, 60, 650, 520, word(MX + 40, 138, 'Meko', 64, 'font-weight="700"') + word(MX + 235, 134, 'one shared memory', 38, `style="fill:${SOFT}"`))
+    + items.map((t, i) => `<g data-n="i${i}"><circle cx="${MX + 58}" cy="${205 + i * 76}" r="9" fill="${i ? INK : BLUE}"/>${word(MX + 90, 220 + i * 76, t, 48, i ? 'font-weight="550"' : 'class="voice"')}</g>`).join('')
+    + `<g data-n="out">${[['Bank', 0, 180], ['Boards', 200, 220], ['Mail', 440, 210]].map(([t, x, w]) => `<rect x="${MX + x}" y="690" width="${w}" height="110" rx="12" fill="#fff" stroke="${INK}" stroke-width="3"/>${word(MX + x + w / 2, 760, t, 42, 'font-weight="650" text-anchor="middle"')}`).join('')}</g>`
+    + `<g data-n="jobs">${word(1000, 260, 'The bake sale', 60, 'font-weight="700"')}${['Book the hall', 'Put up notices', 'Write to the parents', 'Buy cups and napkins'].map((j, i) => `<g data-n="j${i}"><rect x="1002" y="${316 + i * 92}" width="38" height="38" rx="6" fill="#fff" stroke="${INK}" stroke-width="4"/>${word(1070, 352 + i * 92, j, 50)}</g>`).join('')}</g>`
+    + `<g data-n="real">${word(90, 890, 'Real agents', 42, `font-weight="700" style="fill:${GO}"`)}</g><g data-n="made">${word(MX, 868, 'Invented shops and money', 42, `font-weight="700" style="fill:${NO}"`)}</g>`
+    + [0, 1, 2, 3].map((i) => `<circle data-n="p${i}" r="13" fill="${BLUE}" opacity="0"/>`).join('') + `<circle data-n="lesson" r="15" fill="${GO}" opacity="0"/>`);
+  // before Meko appears: what they have to do
+  const along = (el, k) => el.getPointAtLength(el.getTotalLength() * clamp(k));
+  function travel(dot, i, k) { // from an agent, through the gate, into Meko (or back, when k runs down)
+    const el = share(dot); if (k <= 0 || k >= 1) { el.style.opacity = 0; return; }
+    const p = k < .5 ? along(share(`l${i}`), k * 2) : k < .62 ? { x: mix(GX, GX + 160, (k - .5) / .12), y: mix(330 + i * 46, 300, (k - .5) / .12) } : along(share('gm'), (k - .62) / .38);
+    el.style.opacity = 1; el.setAttribute('cx', p.x); el.setAttribute('cy', p.y);
+  }
+
+  $('last').innerHTML = `<div style="position:absolute;inset:0;display:grid;place-content:center;gap:26px;text-align:center;padding-top:60px"><div data-n="t" style="font-size:150px;font-weight:700;letter-spacing:-.03em;line-height:1">Who Said Go</div><div data-n="s" style="font:58px 'Iowan Old Style',Palatino,Georgia,serif;color:${BLUE}">“You can book Hillside Hall for Saturday the 16th, up to $150.”</div><div data-n="u" style="font-size:46px;font-weight:600;margin-top:46px">github.com/Chen-Han-TX/who-said-go</div><div data-n="m" style="font-size:38px;color:${SOFT}">Made with Meko</div></div>`;
+  const last = (n) => $('last').querySelector(`[data-n="${n}"]`);
+
+  return {
+    lost(t, c, now) {
+      const [a, b, q] = c.marks; const said = now - a, gone = now - b, ask = now - q;
+      pop(lost('a'), 1); lost('said').style.opacity = 1;
+      deeds.forEach((_, i) => pop(lost(`d${i}`), (said - .3 - i * .55) / .5));
+      ['b', 'c'].forEach((n, i) => { pop(lost(n), (gone - i * 1.9) / .6); pop(lost(`${n}1`), (gone - .5 - i * 1.9) / .6); });
+      lost('said').style.opacity = 1 - .82 * ease((gone - .6) / 2.2); // the words fade as the chats move on
+      deeds.forEach((_, i) => pop(lost(`q${i}`), (ask - .1 - i * .35) / .45));
+    },
+    share(t, c, now) {
+      const [a, b, m, w, r] = c.marks.map((x) => now - x);
+      agents.forEach((_, i) => { pop(share(`a${i}`), i ? (a + .1 - i * .3) / .45 : 1); pop(share(`v${i}`), (b - (i < 2 ? 0 : 1.1)) / .4, 0); });
+      [0, 1, 2].forEach((i) => { const k = b - 2.1 - i * .2; pop(share(`no${i}`), k / .4 * (1 - clamp((m - .2) / .4)), 0); });
+      [0, 1, 2, 3].forEach((i) => pop(share(`j${i}`), (a - .3 - i * .35) / .4)); share('jobs').style.opacity = 1 - ease((m + .6) / .4);
+      pop(share('gate'), (m + .1) / .5); pop(share('meko'), (m - .5) / .5);
+      agents.forEach((_, i) => trace(share(`l${i}`), (m - .1 - i * .18) / .8)); trace(share('gm'), (m - .9) / .5);
+      const step = (c.marks[4] - c.marks[3] - .6) / items.length;
+      items.forEach((_, i) => pop(share(`i${i}`), (w - .05 - i * step) / .4));
+      agents.forEach((_, i) => travel(`p${i}`, i, (m - 1.2 - i * .3) / 1.5));
+      // One lesson goes from Iris (Codex) into Meko, and from there to Pip (Claude).
+      const k = (w - 1.7) / 1.5; travel('lesson', k < 1.1 ? 2 : 1, k < 1.1 ? k : 1 - (k - 1.1));
+      pop(share('out'), (r + .1) / .5); trace(share('go'), (r + .1) / .7); pop(share('real'), (r - .1) / .4); pop(share('made'), (r - 1.4) / .4);
+      const z = 1 + .012 * clamp(t / 22); $('share').firstElementChild.style.transform = `scale(${z})`;
+    },
+    last(t) {
+      pop(last('t'), t / .5); pop(last('s'), (t - .5) / .6); pop(last('u'), (t - 1.3) / .6); pop(last('m'), (t - 1.8) / .6);
+      $('last').firstElementChild.style.transform = `scale(${1 + .006 * t})`;
+    },
+  };
+}
