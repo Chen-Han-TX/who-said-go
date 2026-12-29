@@ -4,14 +4,14 @@ import { words, inWords } from './read.js';
 
 export const RULES = {
   damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
-  repeat: 'Something already done is not done twice.',
+  repeat: 'Something already done, or started with an unknown outcome, is not done again.',
   ban: 'A "don\'t" wins, unless a later sentence names the exact thing.',
   askfirst: '"Ask me first" means ask, every time.',
-  covered: 'One sentence must cover all of it: the action, the thing, the place, the amount, the day and the agent.',
+  covered: 'One sentence must allow it, and everything that sentence names must fit: the thing, the place, the amount, the day, the agent. Spending needs a spoken amount. Posting and sending need a spoken place, and a yes to the exact text. Details the sentence does not name are shown as "not mentioned".',
   close: 'Close is not enough. If one part does not fit, ask about that part.',
   price: 'If a shared price list says less than the bill, ask before paying more.',
   silent: 'If nobody said it, ask.',
-  gate: 'The real tools run only for a go, with exactly the same values, once.',
+  gate: 'The gate runs a tool only for a go, with exactly the same values, once. If no answer comes back, the outcome is unknown, and nobody tries again.',
 };
 
 const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };

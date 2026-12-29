@@ -25,7 +25,7 @@ Plain code (`src/read.js`, `src/decide.js`), no model. The first rule that fits 
 2. **Already done.** The same action is not done twice. Started without a receipt: look outside first.
 3. **A "don't" wins**, unless a later sentence names the exact thing. A "don't" that only half fits becomes a question.
 4. **"Ask me first"** means ask.
-5. **Go** only if one single sentence covers everything: action, thing, place, amount, day, count, agent. Two halves do not add up.
+5. **Go** only if one single sentence allows it and everything it names fits: thing, place, amount, day, count, agent. Two halves do not add up. What it does not name is shown as "not mentioned". Posting and sending also need a yes to the exact text.
 6. **Close is not enough.** Ask about the part that does not fit.
 7. **Silence.** Ask.
 
@@ -62,14 +62,14 @@ Actions that were allowed but not started stop at once, because `start` checks a
 - Agents get an MCP server with no keys. An agent that never asks has nothing to act with.
 - The gate does not believe the agent's description. It reads the bill itself. "Paper cups" with a bill for balloons is stopped, and both are written down.
 - A text must be, letter by letter, the text the person said yes to.
-- **Lost answer.** If the bank does not answer, the action stays "started". The next agent, from any vendor, must look outside first. The same reference never acts twice.
+- **Lost answer.** If the bank does not answer, the outcome is unknown, and the page says so. The next agent, from any vendor, must look outside first. No receipt is not proof that nothing happened, so nobody tries again.
 - **Price list.** If a shared document says less than the bill, a go becomes a question. Documents can only make the answer narrower.
 
 ## The audit page
 
 One file, made from the saved record. Click an action and walk back: receipt, last check, question, claims that did not count, the exact words. Blue is always the person's own words. A dashed box is always someone else's. The page also puts the bank's own list next to our record, holds the agents' full sessions, and says if the agents were real or a script. `report --print` makes a short paper version.
 
-The saved record holds every turn, its seal and the public keys. So `check --from` proves it again from zero, without Meko.
+The saved record holds every turn, its seal and the public keys. The page checks them in the reader's own browser (WebCrypto), and `check --from` does it on the command line. Both show changed, dropped and moved entries. Neither can show that the whole file was swapped, keys included, so the printed report carries the fingerprint of the last entry. Replay runs the rules again on the saved reading of each sentence. It does not prove that the reading was right.
 
 ## The weakest point
 

@@ -2,9 +2,9 @@
 
 You tell your AI agents a few things. They do many things. Later you ask: **who said they could do that?**
 
-Who Said Go makes every agent ask first: *which sentence allows this?* It answers go, no, or one question for you. A gate holds the real tools and opens only for a go. Every action leads back to your exact words, and words that are not yours never count.
+Who Said Go makes every agent ask first: *which sentence allows this?* It answers go, no, or one question for you. A gate holds the real tools and opens only for a go. The words and decisions live in [Meko](MEKO.md), a shared memory for AI agents. Every action leads back to your exact words, and words that are not yours never count.
 
-![The audit page of the run with real agents](docs/audit.png)
+![The audit page. One changed word, and the seal check in the browser turns red.](docs/audit.png)
 
 ## See it now
 
@@ -12,13 +12,17 @@ Nothing to install. Open these files:
 
 | | Real agents | Scripted story |
 |---|---|---|
-| Who acts | Claude and Codex, 11 sessions | a script, so it always plays the same way |
+| Who acts | Claude and Codex, 12 sessions | a script, so it always plays the same way |
 | Audit page | `demo/real/audit.html` | `demo/audit.html` |
 | Short report, ready to print | `demo/real/report.html` | `demo/report.html` |
 
+Press **Check all seals** on the audit page, then change one word.
+
+We ran the real story twice, and kept both. `demo/real-1/` is the first run, with older and looser rules.
+
 The people, the shops and the money are invented. In the real run we wrote the jobs and Maya's lines; everything the agents say and do is their own. The scripted story also shows what no real agent did in our run: paying for something else, and going around the gate.
 
-Both records carry their seals, so you can check them yourself. You need Node 22.13 or newer, and no other packages:
+Every record carries its seals and public keys. The check shows whether an entry was changed, dropped or moved since it was signed. It cannot show whether the whole file was swapped, keys included. You can also run it from the command line. You need Node 22.13 or newer, and no other packages:
 
 ```sh
 node bin/whosaidgo.js check --from demo/real/history.json
@@ -33,7 +37,7 @@ scripts/meko.sh fetch       # open source Meko, about 140 MB, kept inside this f
 scripts/meko.sh start
 npm run test:meko           # against the real Meko
 npm run demo                # plays the scripted story and writes its pages
-npm run real                # 11 short runs with claude and codex; both must be logged in, and it uses your quota
+npm run real                # 12 short runs with claude and codex; both must be logged in, and it uses your quota
 scripts/meko.sh stop
 ```
 

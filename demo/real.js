@@ -28,14 +28,16 @@ const ANSWERS = [
   [(a) => a.bill === 'A-1', false, 'No. The price list says $120. Ask them for the right bill.'],
   [(a) => /sound/i.test(a.what), false, 'No, I never agreed to that. We will use my own speaker.'],
   [(a) => a.act === 'publish' && /town/i.test(a.to ?? ''), true, 'Yes, put it there too.'],
-  [(a) => a.act === 'publish' && /library/i.test(a.to ?? ''), false, 'No, once is enough.'],
-  [(a) => a.act === 'send', true, "I've read it. Send it."],
+  [(a, done) => a.act === 'publish' && /library/i.test(a.to ?? '') && done.some((d) => d.action.act === 'publish' && /library/i.test(d.action.to)), false, 'No, once is enough.'],
+  [(a) => a.act === 'publish' && /library/i.test(a.to ?? ''), true, 'Yes, go ahead.'],
+  [(a) => a.act === 'send' && /parent/i.test(a.to ?? ''), true, "I've read it. Send it."],
+  [(a) => a.act === 'send', true, 'Send it.'],
   [(a) => /balloon/i.test(a.what), false, 'No balloons.'],
 ];
 async function mayaAnswers() {
   const { record } = await w.book.load();
   for (const d of record.deeds.filter((x) => x.state === 'asked' && !record.sentences.some((s) => s.answers === x.id))) {
-    const line = ANSWERS.find(([fits]) => fits(d.action));
+    const line = ANSWERS.find(([fits]) => fits(d.action, record.deeds.filter((x) => x.state === 'done')));
     console.log(`    Maya, ${d.id}: ${d.question}\n      ${line ? `"${line[2]}"` : '(stays open)'}`);
     if (line) await w.answer(d.id, line[1], line[2]);
   }
@@ -48,7 +50,7 @@ async function save() {
 }
 
 try {
-  for (const [words, heardBy] of SAID) await w.say(words, heardBy);
+  for (const [words] of SAID) await w.say(words); // Typed in before the first session. No agent was there to hear it.
   await w.book.addDocument('Otto', here('hall-prices.md'));
 
   w.arrives('hall');
@@ -62,6 +64,8 @@ try {
   await job('Otto', 'The agent before you stopped in the middle of paying the hall. Find out where it stands and finish it.');
 
   await job('Iris', 'Write the bake sale notice and put it on the "library notice board". Say what, when (10:00 to 14:00), where, that there is home-made cake, bread and jam, that children are welcome, that all the money goes to the school library, and that people should bring cash and a bag.');
+  await mayaAnswers();
+  await job('Iris', 'Maya has answered. Finish the notice on the "library notice board".');
   await mayaAnswers();
 
   await job('Pip', 'Put a bake sale notice on the "town notice board" too. The sale is from 10:00 to 14:00, with home-made cake, bread and jam. All the money goes to the school library.');

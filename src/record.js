@@ -1,6 +1,7 @@
 // Turns the sealed entries into what the judge needs. Pure code: entries in, record out.
 import { hash, sealed } from './seal.js';
 import { answerRules, decide } from './decide.js';
+import { read } from './read.js';
 
 // turns: [{ text, seal, shown, conversation }] in any order, as they come back from Meko.
 export function verifyTurns(turns, people, head) {
@@ -92,9 +93,16 @@ export function replay(entries) {
   });
 }
 
+// Replay uses the reading that was sealed together with each sentence. This reads the English again with today's code,
+// so a page can say how many sentences would be read the same way now.
+export function reread(entries, agents) {
+  return entries.filter((e) => e.kind === 'said' && !e.answers && !e.takesBack)
+    .map((e) => ({ id: e.id, same: JSON.stringify(read(e.words, { now: e.at, heardBy: e.heardBy, agents })) === JSON.stringify(e.rules) }));
+}
+
 // A saved record holds the raw turns, the seals and the public keys. So a copy on disk can be checked
 // again from zero: no Meko, no network, using the keys and last entry supplied with the copy.
 export function fromSaved({ config, keys, head, turns, run, town, lookups }) {
   const { entries, forged, damage } = verifyTurns(turns, { person: config.person, keys }, head);
-  return { config, entries, ...build(entries, damage), forged, damage, replay: replay(entries), run, town, lookups };
+  return { config, entries, ...build(entries, damage), forged, damage, replay: replay(entries), reread: reread(entries, config.agents), proof: { keys, head, turns }, run, town, lookups };
 }

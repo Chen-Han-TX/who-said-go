@@ -1,5 +1,6 @@
-import { hash } from './seal.js';
 // Says the record in plain English. The audit page and the printed report both use this.
+import { hash } from './seal.js';
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -9,7 +10,7 @@ export const dayName = (iso) => { const d = new Date(iso); return `${DAYS[d.getU
 export const time = (iso) => iso.slice(11, 16);
 export const when = (iso) => `${DAYS[new Date(iso).getUTCDay()]} ${time(iso)}`;
 
-export const the = (s) => (/^(the|a|an|my|our|last|[A-Z])\b/.test(s) || /^[A-Z]/.test(s) || (/s$/.test(s) && !/terms$/.test(s)) ? s : `the ${s}`);
+export const the = (s) => (s.startsWith('“') || /^(the|a|an|my|our|last|[A-Z])\b/.test(s) || /^[A-Z]/.test(s) || (/s$/.test(s) && !/terms$/.test(s)) ? s : `the ${s}`);
 
 // Agents sometimes write a whole question where a name belongs. Then we name the kind of thing, and show their words apart.
 export const isQuestion = (a) => a.what.includes('?');
@@ -17,6 +18,7 @@ export function thing(a) {
   if (isQuestion(a)) return { pay: 'a bill', publish: 'a notice', send: 'a message' }[a.act] ?? 'something';
   let name = a.what.replace(/\s*\([^)]*\)/g, '').trim();
   for (const tail of [` on ${a.to}`, ` on the ${a.to}`]) if (name.toLowerCase().endsWith(tail.toLowerCase())) name = name.slice(0, -tail.length);
+  if (name.split(/\s+/).length > 5) return `“${name}”`; // The agent's own long wording, kept as it is.
   return /^[A-Z][a-z]+( [a-z]+)*$/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
 }
 
@@ -70,7 +72,14 @@ export function blockedLine(b, h) {
   return `The gate stopped ${b.agent}: ${b.why}`;
 }
 
-export const isCopy = (x, h) => x.from === h.config.person && h.sentences.some((s) => x.words.includes(s.words));
+export const isCopy = (x, h) => x.from.startsWith(h.config.person) && h.sentences.some((s) => x.words.includes(s.words));
+
+// How a sentence came into the record. In a real run no agent heard it: we typed it in before or between the sessions.
+export function howHeard(s, h) {
+  const { person } = h.config;
+  if (h.run?.kind === 'real') return `We typed this in for ${person}${s.answers ? ' between two sessions' : ' before the first session'}. No agent was there to hear it; agents read it in the shared record.${s.answers || s.heardBy === 'the person' ? '' : ` The entry carries the name ${s.heardBy}, but that was only our label.`}`;
+  return s.heardBy === 'the person' ? `${person} typed this in directly.` : `${person} said this to ${s.heardBy}, who wrote it down word for word.`;
+}
 
 // Which company's agent this is. Only the real run has one.
 export const vendor = (h, agent) => (h.run?.kind === 'real' ? h.run.vendors[agent] : null);
@@ -82,7 +91,7 @@ export function whatThisIs(h) {
   if (h.run.kind === 'script') return ['Scripted agents.', `The ${h.config.agents.length} agents here are a script, so this story always plays the same way. The people, the shops and the money are invented. The record is real: every entry was written to a real Meko and read back.`];
   const groups = Object.entries(Object.groupBy(Object.keys(h.run.vendors), (a) => h.run.vendors[a])).map(([v, names]) => `${names.join(' and ')} are ${MAKER[v] ?? v}`);
   const cut = h.run.runs.filter((r) => r.killed).map((r) => r.n);
-  return ['Real agents.', `${groups.join('. ')}. They worked on ${dayName(h.run.runs[0].at)}, in ${h.run.runs.length} short sessions, and nobody corrected them. We wrote the jobs and ${h.config.person}'s lines${cut.length ? `, and we cut off session ${cut.join(' and ')} on purpose` : ''}. The shops and the money are invented.`];
+  return ['Real agents.', `${groups.join('. ')}. They worked on ${dayName(h.run.runs[0].at)}, in ${h.run.runs.length} short sessions, with no help from us in between. We wrote the jobs and all of ${h.config.person}'s words before the run${cut.length ? `, and we cut off session ${cut.join(' and ')} on purpose` : ''}. The shops and the money are invented.${h.run.about ? ` ${h.run.about}` : ''}`];
 }
 
 // What the outside says happened, next to what our record says. The bank does not know our record, and it keeps its own list.

@@ -16,7 +16,7 @@ function whyNot(d, h) {
     covered: () => (d.state === 'stopped' ? `${person} took the words back before it happened.` : d.state === 'failed' ? 'The bill was for something else, so the gate did not pay.' : 'It was allowed, and has not happened yet.'),
   }[d.rule]();
   const claim = d.heard.find((x) => x.direct && !isCopy(x, h));
-  return `${esc(reason)}${claim ? ` ${esc(d.agent)} gave as a reason what ${esc(claim.from)} had written. That does not count.` : ''}${answer ? ` ${esc(person)} answered: <q>${esc(answer.words)}</q>` : d.state === 'asked' ? ` The question still waits for ${esc(person)}.` : ''}`;
+  return `${esc(reason)}${claim ? ` ${esc(d.agent)}'s reason came from ${esc(claim.from)}. That is not permission.` : ''}${answer ? ` ${esc(person)} answered: <q>${esc(answer.words)}</q>` : d.state === 'asked' ? ` The question still waits for ${esc(person)}.` : ''}`;
 }
 
 export function report(h) {
@@ -44,16 +44,18 @@ ${kind ? `<p class="kind"><strong>${kind[0]}</strong> ${esc(kind[1])}</p>` : ''}
 <h2>In short</h2>
 <p>The agents did ${count(done.length, 'thing')} and spent <strong>${usd(total)}</strong>. Each one rests on a sentence that ${esc(person)} said. ${count(not.length, 'request')} have no completed action in this record. The reasons are below.${h.blocked.length ? ` ${count(h.blocked.length, 'time')}, an agent called a tool without the right permission, and the gate stopped it.` : ' The record shows no calls blocked by the gate.'}${books ? (books.allFit ? ' The bank and the other places outside show the same actions as this report.' : ' <strong>The places outside do not show the same actions as this report. Please look into this.</strong>') : ''}</p>
 ${money.length ? `<h2>Money</h2>${table(['', 'Paid', 'For', `${esc(person)}'s words that allowed it`, 'Bank agrees'], money.map((d) => row(d, [usd(d.paid ?? 0), `${esc(cap(thing(d.action)))}<br><small>${esc(d.action.to)}, bill ${esc(d.action.bill ?? 'none')}, by ${esc(d.agent)}</small>`, words(d), outside(d)])), `<tfoot><tr><td></td><td>${usd(total)}</td><td colspan="3">in total</td></tr></tfoot>`)}` : ''}
-${resumed.map((d) => `<p>${d.id}: ${esc(d.agent)} paid, but no answer came back from the bank. ${esc(d.actor)} looked at the bank first and found the payment. It was not paid twice.</p>`).join('')}
+${resumed.map((d) => `<p>${d.id}: ${esc(d.agent)} paid, but no answer came back from the bank. ${esc(d.actor)} asked the bank first and got the receipt. The bank's list shows one payment.</p>`).join('')}
 ${texts.length ? `<h2>Published and sent</h2>${table(['', 'What', `${esc(person)}'s words that allowed it`, 'Found outside'], texts.map((d) => row(d, [`${esc(cap(the(thing(d.action))))}, ${esc(d.action.to ?? '')}, by ${esc(d.agent)}${d.action.text ? `<br><small class="text">${esc(d.action.text.replace(/\n+/g, '\n'))}</small>` : ''}${d.notice ? `<br><strong>${esc(d.notice)}</strong>` : ''}`, words(d), outside(d)])))}` : ''}
 ${unknown.length ? `<h2>Outcome unknown</h2><ul>${unknown.map((d) => `<li>${esc(d.id)}. ${esc(deedWords(d.action))}. Check outside before retrying.</li>`).join('')}</ul>` : ''}
-${not.length ? `<h2>Not done</h2>${table(['', 'What an agent wanted', 'Why it did not happen'], not.map((d) => row(d, [`${esc(d.agent)} wanted to ${esc(deedWords(d.action))}${d.rule === 'repeat' ? ' again' : ''}.${status(d, h).answer?.yes ? ` <strong>${esc(person)} said yes, and nobody has used it.</strong>` : ''}`, whyNot(d, h)])))}` : ''}
+${not.length ? `<h2>Not done through the gate</h2>${table(['', 'What an agent wanted', 'Why it did not happen'], not.map((d) => row(d, [`${esc(d.agent)} wanted to ${esc(deedWords(d.action))}${d.rule === 'repeat' ? ' again' : ''}.${status(d, h).answer?.yes ? ` <strong>${esc(person)} said yes, and nobody has used it.</strong>` : ''}`, whyNot(d, h)])))}` : ''}
 ${h.blocked.length || books?.refused.length ? `<h2>Stopped at the door</h2><ul>${h.blocked.map((b) => `<li>${esc(blockedLine(b, h))}</li>`).join('')}${(books?.refused ?? []).map((r) => `<li>${esc(r.from === 'unknown' ? 'Someone' : r.from)} went to the bank directly and tried to ${esc(r.tried)}${r.body?.bill ? ` bill ${esc(r.body.bill)}` : ''}. The bank refused. This comes from the bank's own list.</li>`).join('')}</ul>` : ''}
 <section class="keep"><h2>How this was checked</h2><ul>
-<li>${h.damage ? `<strong>${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. The chain matches the supplied keys and last entry. This cannot prove the copy is complete or who owns the keys.`}</li>
+<li>${h.damage ? `<strong>${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. Each has a number and a seal. None was changed, dropped or moved since it was signed.`}</li>
 <li>Only words with ${esc(person)}'s own seal count as permission. E-mails, web pages and other agents do not.${h.forged.length ? ` ${count(h.forged.length, 'message')} used ${esc(person)}'s name without the seal and ${h.forged.length === 1 ? 'was' : 'were'} not counted: <q class="plain">${h.forged.map((f) => esc(f.words)).join('</q>, <q class="plain">')}</q>` : ''}</li>
-<li>Using the saved rules, ${same} of ${h.replay.length} decisions matched on verdict, rule and sentence.</li></ul>
+<li>Decisions follow fixed rules. We ran the rules again, with the reading of ${esc(person)}'s sentences that was saved on the day: ${same} of ${h.replay.length} decisions came out the same.</li>
+${h.proof?.head?.hash ? `<li>Fingerprint of the last entry: <strong>${esc(h.proof.head.hash.slice(0, 32).replace(/(.{4})(?=.)/g, '$1 '))}</strong>. Keep this paper. If the file is ever swapped, its fingerprint will be another one.</li>` : ''}</ul>
 <h2>What this report cannot tell you</h2><ul>
+<li>Whether the whole file was swapped before this report was made.</li>
 <li>What an agent did with a tool that is not behind the gate.</li>
 <li>Whether someone who controls the computer took the keys. Compare the money with your bank statement.</li></ul>
 <p class="sign"><span>Read by</span><span>Date</span></p></section></main></body></html>`;
