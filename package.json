@@ -1,0 +1,15 @@
+{
+  "name": "whosaidgo",
+  "version": "0.1.0",
+  "description": "Every action an AI agent takes leads back to the sentence a person said.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "bin": { "whosaidgo": "bin/whosaidgo.js" },
+  "scripts": {
+    "test": "node --test test/read.test.js test/decide.test.js",
+    "test:meko": "node --test test/meko.test.js",
+    "demo": "node demo/fair.js"
+  }
+}

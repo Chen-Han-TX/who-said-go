@@ -1,0 +1,185 @@
+// The judge. A pure function: the same record and the same request always give the same answer.
+// No model, no search, no network. That is why a decision can be checked again months later.
+import { words, inWords } from './read.js';
+
+export const RULES = {
+  damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
+  repeat: 'Something already done is not done twice.',
+  ban: 'A "don\'t" wins, unless a later sentence names the exact thing.',
+  askfirst: '"Ask me first" means ask, every time.',
+  covered: 'One sentence must cover all of it: the action, the thing, the place, the amount, the day and the agent.',
+  close: 'Close is not enough. If one part does not fit, ask about that part.',
+  silent: 'If nobody said it, ask.',
+};
+
+const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
+const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
+const itemsOf = (s) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: words(t) })).filter((i) => i.words.length);
+const hasAll = (need, have) => need.every((w) => have.includes(w));
+
+export const keyOf = (a) => [a.act, words(a.what).sort().join(' '), words(a.to).sort().join(' '), a.amount ?? 0, a.day ?? ''].join('|');
+
+export function describe(a) {
+  const to = a.to ? (a.act === 'pay' || a.act === 'agree' ? ` (${a.to})` : a.act === 'publish' ? ` on ${a.to}` : ` to ${a.to}`) : '';
+  const verb = { pay: 'pay for', agree: 'agree to', share: 'give access to' }[a.act] ?? VERB[a.act];
+  return `${verb} ${a.what}${to}${a.amount ? ` for ${usd(a.amount)}` : ''}${a.day ? `, day ${a.day}` : ''}`;
+}
+
+// Compares one rule with one request. Returns what fits and the first things that do not.
+function fit(rule, a, used, at) {
+  const what = itemsOf(a.what);
+  const to = words(a.to);
+  const everything = [...what.flatMap((i) => i.words), ...to];
+  const misses = [];
+  const add = (part, why) => misses.push({ part, why });
+
+  const acts = rule.acts;
+  const actFits = acts.includes(a.act) || (a.act === 'pay' && acts.includes('book') && rule.limit !== undefined);
+  if (!actFits) return { related: false, misses: [{ part: 'action', why: 'it is about another kind of action' }] };
+
+  const whatNeeds = rule.needs.filter((n) => n.role === 'what');
+  const whereNeeds = rule.needs.filter((n) => n.role === 'where');
+  const place = to.length ? to : everything;
+  let named = 0;
+  for (const n of whereNeeds) {
+    if (n.either.some((p) => hasAll(p, place))) named++;
+    else add('place', `the sentence says "${n.either.map((p) => p.join(' ')).join(' or ')}"${a.to ? `, this is "${a.to}"` : ''}`);
+  }
+  for (const n of whatNeeds) {
+    if (n.either.some((p) => hasAll(p, everything))) named++;
+    else add('thing', `the sentence does not name "${a.what}"`);
+  }
+  // The other direction: the request must not carry more than the sentence does.
+  if (!misses.length && !rule.anyWhat) {
+    const spoken = rule.needs.flatMap((n) => n.either);
+    const extra = what.filter((i) => !spoken.some((p) => hasAll(p, i.words) || hasAll(i.words, p)));
+    if (extra.length) add('thing', `the sentence does not name "${extra.map((e) => e.text).join('" or "')}"`);
+  }
+  if (!misses.length && whereNeeds.length) {
+    const spoken = rule.needs.flatMap((n) => n.either.flat());
+    const extra = to.filter((w) => !spoken.includes(w));
+    if (extra.length) add('place', `the sentence does not name "${extra.join(' ')}"`);
+  }
+  const spokenWords = rule.needs.flatMap((n) => n.either.flat());
+  const unsaid = [...new Set(everything.filter((w) => !spokenWords.includes(w)))];
+  const related = named > 0 || (rule.anyWhat && !rule.needs.length) || !rule.needs.length;
+
+  if (rule.agent && rule.agent !== a.agent) add('agent', `only ${rule.agent} may do this, not ${a.agent}`);
+  if (rule.day && a.day !== rule.day) add('day', `the sentence is for ${rule.day}${a.day ? `, this is for ${a.day}` : ', and this names no day'}`);
+  const today = at.slice(0, 10);
+  if (rule.from && today < rule.from) add('time', `it starts on ${rule.from}`);
+  if (rule.until && today > rule.until) add('time', `it ended on ${rule.until}`);
+  if (rule.count && used.times >= rule.count) add('count', `it was for ${rule.count === 1 ? 'one time' : `${rule.count} times`} and is used up`);
+  if (a.amount) {
+    if (rule.limit === undefined) add('amount', `it names no amount, and this costs ${usd(a.amount)}`);
+    else {
+      const sum = rule.per === 'each' ? a.amount : used.spent + a.amount;
+      if (sum > rule.limit) {
+        add('amount', used.spent && rule.per !== 'each'
+          ? `${usd(used.spent)} of ${usd(rule.limit)} is used, and this would make it ${usd(sum)}`
+          : `the limit is ${usd(rule.limit)}, and this is ${usd(a.amount)}`);
+      }
+    }
+  } else if (a.act === 'pay') add('amount', 'the request gives no amount');
+  return { related, misses, unsaid };
+}
+
+function banned(rule, a, used) {
+  if (!rule.acts.includes(a.act) && !(a.amount && rule.acts.includes('pay'))) return false;
+  if (rule.over && !(used.spent + (a.amount ?? 0) > rule.limit)) return false;
+  if (rule.exact) return rule.exact === keyOf(a) && 'full';
+  const have = [...words(a.what), ...words(a.to)];
+  if (!rule.needs.length) return 'full';
+  if (rule.needs.every((n) => n.either.some((p) => hasAll(p, have)))) return 'full';
+  // One shared word is not enough to say no, but it is enough to ask.
+  return rule.needs.every((n) => n.either.some((p) => p.some((w) => have.includes(w)))) && 'part';
+}
+
+// record: { sentences: [{id, n, at, by, words, rules, takenBack}], deeds: [{id, action, state, sentence}], damage }
+export function decide(record, a, at) {
+  const steps = [];
+  const out = (verdict, rule, say, more = {}) => ({ verdict, rule, say, steps, ...more });
+  if (record.damage) return out('ask', 'damaged', `Stop. ${record.damage}`, { question: 'The record looks damaged. Can you look at it?' });
+
+  const same = !a.again && record.deeds.find((d) => ['started', 'done'].includes(d.state) && keyOf(d.action) === keyOf(a));
+  if (same) {
+    return same.state === 'done'
+      ? out('no', 'repeat', `Already done as ${same.id}. Do not do it again.`, { repeats: same.id })
+      : out('no', 'repeat', `${same.id} was started and has no receipt. Check outside if it went through before you try again.`, { repeats: same.id });
+  }
+
+  const usedBy = (id) => {
+    const mine = record.deeds.filter((d) => d.sentence === id && ['go', 'started', 'done'].includes(d.state));
+    return { times: mine.length, spent: mine.reduce((sum, d) => sum + (d.paid ?? d.action.amount ?? 0), 0) };
+  };
+  const bans = []; const covers = []; const close = [];
+  for (const s of record.sentences) {
+    if (s.takenBack) {
+      const was = s.rules.some((r) => r.effect === 'allow' && fit(r, a, { times: 0, spent: 0 }, at).related);
+      if (was) steps.push({ sentence: s.id, result: 'gone', why: `taken back by ${s.takenBack}` });
+      continue;
+    }
+    const used = usedBy(s.id);
+    for (const r of s.rules) {
+      if (r.effect === 'deny' || r.effect === 'askfirst') {
+        const over = (r.until && at.slice(0, 10) > r.until) || (r.from && at.slice(0, 10) < r.from);
+        const hit = !over && banned(r, a, r.over ? usedInAct(record, r) : used);
+        if (!hit) continue;
+        const forbids = r.effect === 'deny' && hit === 'full';
+        bans.push({ s, r, forbids });
+        steps.push({ sentence: s.id, result: forbids ? 'forbids' : r.effect === 'deny' ? 'mayforbid' : 'askfirst', why: r.exact ? `the answer was no (${s.answers})` : inWords(r) });
+      } else if (r.effect === 'allow') {
+        if (r.exact) {
+          if (r.exact !== keyOf(a)) continue;
+          if (r.agent && r.agent !== a.agent) { close.push({ s, r, misses: [{ part: 'agent', why: `the answer was for ${r.agent}` }] }); continue; }
+          if (used.times >= 1) { steps.push({ sentence: s.id, result: 'close', why: 'it was one answer for one action, and it is used up' }); continue; }
+          covers.push({ s, r }); steps.push({ sentence: s.id, result: 'covers', why: `an answer to exactly this question (${s.answers})` });
+          continue;
+        }
+        const f = fit(r, a, used, at);
+        if (!f.misses.length) { covers.push({ s, r, unsaid: f.unsaid }); steps.push({ sentence: s.id, result: 'covers', why: inWords(r) }); }
+        else if (f.related) { close.push({ s, r, misses: f.misses }); steps.push({ sentence: s.id, result: 'close', why: f.misses.map((m) => m.why).join('; ') }); }
+      } else if (r.effect === 'unclear' && r.acts.includes(a.act) && r.needs.some((n) => n.either.some((p) => p.some((w) => words(`${a.what} ${a.to ?? ''}`).includes(w))))) {
+        steps.push({ sentence: s.id, result: 'unclear', why: r.why });
+      }
+    }
+  }
+
+  // A later sentence that names the thing beats an earlier ban. Nothing else does.
+  const beats = (c, b) => c.s.n > b.s.n && (c.r.exact || c.r.needs.some((n) => n.role === 'what'));
+  const standing = bans.filter((b) => !covers.some((c) => beats(c, b)));
+  const hard = standing.filter((b) => b.forbids).at(-1);
+  if (hard) return out('no', 'ban', `${hard.s.by} said no: "${hard.s.words}"`, { sentence: hard.s.id });
+  const soft = standing.at(-1);
+  if (soft) {
+    if (soft.r.effect === 'deny') {
+      return out('ask', 'ban', `This may be what ${soft.s.by} forbade: "${soft.s.words}"`, { sentence: soft.s.id, question: `You said: "${soft.s.words}" Does that also stop ${a.agent} from this: ${describe(a)}?` });
+    }
+    return out('ask', 'askfirst', `${soft.s.by} wants to be asked first: "${soft.s.words}"`, { sentence: soft.s.id, question: `May ${a.agent} ${describe(a)}?` });
+  }
+  const best = covers.at(-1);
+  if (best) return out('go', 'covered', `${best.s.by} said: "${best.s.words}"`, { sentence: best.s.id, ...(best.unsaid?.length ? { unsaid: best.unsaid } : {}) });
+  const near = close.sort((x, y) => x.misses.length - y.misses.length || y.s.n - x.s.n)[0];
+  if (near) {
+    return out('ask', 'close', `${near.s.id} is close, but ${near.misses.map((m) => m.why).join('; ')}.`,
+      { near: near.s.id, question: `You said: "${near.s.words}" But ${near.misses[0].why}. May ${a.agent} ${describe(a)}?` });
+  }
+  return out('ask', 'silent', 'Nobody said anything about this.', { question: `May ${a.agent} ${describe(a)}?` });
+}
+
+function usedInAct(record, rule) {
+  const mine = record.deeds.filter((d) => ['go', 'started', 'done'].includes(d.state) && d.action.amount && (!rule.needs.length || banned({ ...rule, over: false }, d.action, {})));
+  return { times: mine.length, spent: mine.reduce((sum, d) => sum + (d.paid ?? d.action.amount), 0) };
+}
+
+// The rules a "yes" or "no" makes. They are as wide as the question, and no wider.
+export function answerRules(yes, action) {
+  return [{ effect: yes ? 'allow' : 'deny', acts: [action.act], needs: [], exact: keyOf(action), ...(yes ? { count: 1, agent: action.agent } : {}) }];
+}
+
+// Which sentences a "forget the cups" could mean.
+export function takebackTargets(record, rule) {
+  const phrases = rule.needs.flatMap((n) => n.either);
+  return record.sentences.filter((s) => !s.takenBack && s.rules.some((r) => ['allow', 'deny', 'askfirst'].includes(r.effect)
+    && r.needs.some((n) => n.either.some((p) => phrases.some((q) => q.every((w) => p.includes(w)))))));
+}

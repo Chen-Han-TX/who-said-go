@@ -1,0 +1,81 @@
+// Turns the sealed entries into what the judge needs. Pure code: entries in, record out.
+import { hash, sealed } from './seal.js';
+import { decide } from './decide.js';
+
+// turns: [{ text, seal, shown, conversation }] in any order, as they come back from Meko.
+export function verifyTurns(turns, people, head) {
+  const good = new Map(); const forged = [];
+  for (const turn of turns) {
+    let entry = null;
+    try { entry = JSON.parse(turn.text); } catch { /* a turn without an entry */ }
+    const who = entry?.kind === 'said' ? people.person : 'judge';
+    if (entry && entry.by === who && sealed(turn.text, turn.seal ?? '', people.keys[who]) && (entry.kind !== 'said' || entry.words === turn.shown)) {
+      good.set(entry.n, { entry, hash: hash(turn.text) });
+    } else {
+      forged.push({ words: turn.shown, conversation: turn.conversation, name: turn.agent, at: turn.at });
+    }
+  }
+  const entries = []; let prev = ''; let damage = null;
+  const last = Math.max(head?.n ?? 0, 0, ...good.keys());
+  for (let n = 1; n <= last; n++) {
+    const found = good.get(n);
+    if (!found) { damage ??= `Entry ${n} of ${last} is missing from Meko.`; continue; }
+    if (!damage && found.entry.prev !== prev) damage = `Entry ${n} does not follow entry ${n - 1}.`;
+    prev = found.hash;
+    entries.push(found.entry);
+  }
+  if (!damage && head && good.get(head.n) && good.get(head.n).hash !== head.hash) damage = `Entry ${head.n} is not the one that was written.`;
+  return { entries, forged, damage, tip: { n: last, hash: prev } };
+}
+
+export function build(entries, damage = null) {
+  const record = { sentences: [], deeds: [], damage };
+  const deed = (id) => record.deeds.find((d) => d.id === id);
+  for (const e of entries) {
+    if (e.kind === 'said') {
+      record.sentences.push({ id: e.id, n: e.n, by: e.by, at: e.at, words: e.words, rules: e.rules, answers: e.answers, yes: e.yes, heardBy: e.heardBy, takesBack: e.takesBack });
+      for (const id of e.takesBack ?? []) {
+        const s = record.sentences.find((x) => x.id === id);
+        if (s) s.takenBack = e.id;
+        for (const d of record.deeds) {
+          if (d.sentence === id && ['go', 'started'].includes(d.state)) { d.was = d.state; d.state = 'stopped'; d.stoppedBy = e.id; }
+        }
+      }
+    } else if (e.kind === 'decision') {
+      record.deeds.push({ ...e, state: e.verdict === 'go' ? 'go' : e.verdict === 'no' ? 'refused' : 'asked' });
+    } else if (deed(e.decision)) {
+      const d = deed(e.decision);
+      if (e.kind === 'started') { d.state = 'started'; d.startedAt = e.at; }
+      if (e.kind === 'failed') { d.state = 'failed'; d.failure = e.why; }
+      if (e.kind === 'done') { d.state = 'done'; d.doneAt = e.at; d.paid = e.paid; d.receipt = e.receipt; d.mismatch = e.mismatch; }
+    }
+  }
+  return record;
+}
+
+// Everything that rests on a sentence, also through other actions ("after": the flyer that names the hall).
+export function restingOn(record, sentenceId) {
+  const direct = record.deeds.filter((d) => d.sentence === sentenceId && (d.state === 'stopped' || d.state === 'done'));
+  const found = new Set(direct.map((d) => d.id));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const d of record.deeds) {
+      if (!found.has(d.id) && ['go', 'started', 'done'].includes(d.state) && d.action.after?.some((id) => found.has(id))) { found.add(d.id); grew = true; }
+    }
+  }
+  const all = record.deeds.filter((d) => found.has(d.id));
+  return {
+    stopped: all.filter((d) => d.state === 'stopped'),
+    done: all.filter((d) => d.state === 'done' && d.sentence === sentenceId),
+    lookAgain: all.filter((d) => d.state !== 'stopped' && d.sentence !== sentenceId),
+  };
+}
+
+// Runs every past decision again on the record as it was at that moment.
+export function replay(entries) {
+  return entries.filter((e) => e.kind === 'decision').map((e) => {
+    const now = decide(build(entries.filter((x) => x.n < e.n), e.damage), e.action, e.at);
+    const same = now.verdict === e.verdict && now.rule === e.rule && now.sentence === e.sentence;
+    return { id: e.id, same, was: e.verdict, now: now.verdict };
+  });
+}

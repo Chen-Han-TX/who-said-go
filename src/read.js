@@ -1,0 +1,192 @@
+// Reads one spoken sentence into rules. Plain code, no model.
+// It is narrow on purpose: when a sentence is not clear, the result is "unclear", and unclear never allows anything.
+
+const ACTS = {
+  pay: ['pay', 'spend', 'buy', 'purchase', 'order'],
+  book: ['book', 'reserve', 'hire', 'rent'],
+  publish: ['post', 'publish', 'upload', 'pin', 'announce', 'print'],
+  send: ['send', 'email', 'e-mail', 'mail', 'message', 'text', 'write'],
+  agree: ['agree', 'accept', 'sign', 'consent'],
+  delete: ['delete', 'erase', 'remove', 'cancel'],
+  share: ['share', 'invite', 'grant'],
+};
+const ACT_OF = new Map(Object.entries(ACTS).flatMap(([act, words]) => words.map((w) => [w, act])));
+export const ACT_NAMES = Object.keys(ACTS);
+
+const SMALL = new Set(('a an the this that these those my our your their his her its me i you we they he she us of and or '
+  + 'can may could should would will shall must please just only ok okay yes fine go ahead to be is are was it them him '
+  + 'do does not dont never no any anything everything whatever anyone all some more than up at most in on for from with by '
+  + 'have has ive been said about what one once time thing things so then now also too money dollar dollars usd out off let '
+  + 'want need like s t back take taking bringing already still there here as if when until before after into onto total each per '
+  + 'under over max maximum touch use forget above not card cards').split(' '));
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const DAY_WORDS = `(?:(?:this |next )?(?:${DAYS.join('|')})(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?|\\d{1,2} (?:${MONTHS.join('|')})|(?:${MONTHS.join('|')}) \\d{1,2}|the \\d{1,2}(?:st|nd|rd|th)|today|tonight|tomorrow)`;
+
+const clean = (s) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+export const stem = (w) => w.replace(/'s?$/, '').replace(/(?<=..)(?:ies)$/, 'y').replace(/(?<=...)(?<!s)s$/, '');
+export const words = (s) => (clean(s ?? '').match(/[a-z0-9][a-z0-9'-]*/g) ?? [])
+  .filter((w) => !SMALL.has(w.replace(/'/g, ''))).map(stem).filter((w) => w.length > 1);
+
+export function parseDay(text, now) {
+  const t = clean(text);
+  const base = new Date(now);
+  const day = (d) => d.toISOString().slice(0, 10);
+  const plus = (n) => day(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() + n)));
+  if (/\b(today|tonight)\b/.test(t)) return plus(0);
+  if (/\btomorrow\b/.test(t)) return plus(1);
+  const named = t.match(new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})|(${MONTHS.join('|')}) (\\d{1,2})`));
+  const nextDate = (month, date) => {
+    const make = (y) => new Date(Date.UTC(y, month, date));
+    const d = make(base.getUTCFullYear());
+    return day(day(d) < plus(0) ? make(base.getUTCFullYear() + 1) : d);
+  };
+  if (named) return nextDate(MONTHS.indexOf(named[2] ?? named[3]), Number(named[1] ?? named[4]));
+  const nth = t.match(/\b(\d{1,2})(?:st|nd|rd|th)\b/);
+  if (nth) {
+    let d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), Number(nth[1])));
+    if (day(d) < plus(0)) d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, Number(nth[1])));
+    return day(d);
+  }
+  const weekday = DAYS.findIndex((d) => t.includes(d));
+  if (weekday >= 0) return plus(((weekday - base.getUTCDay() + 7) % 7) || 7);
+  return null;
+}
+
+// Splits "You can book the hall, but don't pay a deposit. Just this once." into its parts.
+function clauses(text) {
+  return clean(text).split(/(?<=[.!?;])\s+|,?\s+but\s+|;\s*/).map((s) => s.trim()).filter(Boolean);
+}
+
+function readClause(clause, { now, heardBy, agents = [] }) {
+  let rest = ` ${clause} `;
+  const take = (re) => { const m = rest.match(re); if (m) rest = rest.replace(m[0], ' '); return m; };
+  const rule = { effect: 'unclear', acts: [], needs: [] };
+  const has = (re) => re.test(clause);
+
+  // Limits come out first, so their words are not mistaken for things.
+  if (take(/\b(just|only) (this|the|that) (one|once)\b|\b(just|only) once\b|\bthis once\b|\bone time( only)?\b|\bjust one\b|\bonly one\b/)) rule.count = 1;
+  const beforeSeen = take(/\b(before|until|unless) i(?:'ve| have)? (?:\w+ )?(?:read|seen|checked|approved|say so|said so|ok|agree)\w*(?: (?:it|them|this|that))?|\b(?:ask|check with|tell) me (?:first|before)(?: [^.,]*)?|\bwithout asking(?: me)?/);
+  const until = take(new RegExp(`\\b(?:until|by|before) (?:the end of )?${DAY_WORDS}`));
+  if (until) rule.until = parseDay(until[0], now);
+  else if (take(/\bthis week\b/)) rule.until = parseDay('sunday', new Date(Date.parse(now) - 864e5).toISOString());
+  const from = take(new RegExp(`\\b(?:from|after|starting) ${DAY_WORDS}`));
+  if (from) rule.from = parseDay(from[0], now);
+  const money = take(/(?:\b(?:up to|no more than|not more than|at most|under|max(?:imum)?(?: of)?|for|costs?)\s+)?(?:\$\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?) (?:dollars|usd))(?: (in total|total|altogether|all in|each|per \w+))?/);
+  if (money) {
+    rule.limit = Number((money[1] ?? money[2]).replace(/,/g, ''));
+    rule.per = /each|per/.test(money[3] ?? '') ? 'each' : 'total';
+  }
+  const day = take(new RegExp(`\\b(?:for |on )?${DAY_WORDS}`));
+  if (day) rule.day = parseDay(day[0], now);
+
+  // Who may use it. By default every agent of this person may.
+  const named = agents.find((a) => new RegExp(`\\bonly ${a.toLowerCase()}\\b|^\\W*${a.toLowerCase()},? (can|may|only)\\b`).test(clause));
+  if (named) { rule.agent = named; rest = rest.replace(new RegExp(`\\b${named.toLowerCase()}\\b`), ' '); }
+  else if (take(/\b(only you|just you|between us)\b/)) rule.agent = heardBy;
+
+  const all = clause.match(/[a-z][a-z'-]*/g) ?? [];
+  for (const [i, w] of all.entries()) {
+    // After "the" or "my" it is a noun: "delete the post" does not allow posting.
+    if (/^(the|a|an|this|that|my|our|your|their|each|any|no|every|last)$/.test(all[i - 1] ?? '')) continue;
+    const act = ACT_OF.get(w) ?? ACT_OF.get(w.replace(/(ing|ed|s)$/, ''));
+    if (act && !rule.acts.includes(act)) { rule.acts.push(act); rest = rest.replace(new RegExp(`\\b${w}\\b`), ' '); }
+  }
+  if (!rule.acts.length && has(/\bput up\b|\bgo(es)? (live|public)\b/)) { rule.acts.push('publish'); rest = rest.replace(/\bput up\b/, ' '); }
+  if (has(/\b(money|card)\b/) && !rule.acts.includes('pay')) rule.acts.push('pay');
+
+  // What the sentence does.
+  const deny = has(/\b(don't|dont|do not|never|must not|mustn't|cannot|can't|stop|not allowed)\b|^(and )?(no|not)\b/);
+  const allow = has(/\b(can|may|go ahead|fine to|ok(ay)? to|allowed to|happy for you to|please)\b/)
+    || ACT_OF.has(clause.match(/^[a-z-]+/)?.[0]) || /^put up\b/.test(clause);
+  if (has(/\b(forget (what i said|about|the)|i take (that |it )?back|changed my mind|no longer)\b/)) rule.effect = 'takeback';
+  else if (/\?["']?$/.test(clause)) rule.why = 'it is a question';
+  else if (has(/\b(said|says|wrote|told me|according to)\b/)) rule.why = "it repeats someone else's words";
+  else if (has(/\b(maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
+  else if (beforeSeen && (allow || deny || rule.acts.length)) rule.effect = 'askfirst';
+  else if (has(/\b(if|unless|as long as|once|when|provided)\b/) && !rule.count) rule.why = 'it has a condition I cannot check';
+  else if (deny) rule.effect = 'deny';
+  else if (allow) rule.effect = 'allow';
+  if (rule.effect === 'unclear') rule.why ??= 'I cannot tell what it allows';
+
+  if (rule.effect === 'deny' && rule.limit !== undefined) {
+    if (has(/\b(more than|over|above)\b/)) rule.over = true; else delete rule.limit;
+  }
+
+  // What it is about. Every phrase must match; inside a phrase, "cups and napkins" means either.
+  rule.any = has(/\b(anything|everything|whatever|any|all)\b/);
+  const pointer = /\b(it|them|that|this|those|these)\b/.test(rest.replace(/\b(this|that|these|those) (?=[a-z])/g, ' '));
+  const phrases = rest.split(/\b(on|to|at|in|from|with|for|into|onto)\b/);
+  for (let i = 0; i < phrases.length; i += 2) {
+    const role = i > 0 && /^(on|to|at|in|into|onto)$/.test(phrases[i - 1]) ? 'where' : 'what';
+    const either = phrases[i].split(/,|\band\b|\bor\b/).map(words).filter((p) => p.length);
+    if (either.length) rule.needs.push({ role, either });
+  }
+  if (rule.effect === 'allow') {
+    if (!rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it names no action'; }
+    else if (pointer && !rule.needs.length) { rule.effect = 'unclear'; rule.why = 'it points at something ("it", "that") without naming it'; }
+    else if (!rule.needs.length && !rule.any) { rule.effect = 'unclear'; rule.why = 'it does not say what'; }
+  }
+  if (rule.any && !rule.needs.some((n) => n.role === 'what')) rule.anyWhat = true;
+  delete rule.any;
+  return rule;
+}
+
+export function read(text, context) {
+  const rules = [];
+  for (const clause of clauses(text)) {
+    if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)\b[^,]{0,12}[.!]?$/.test(clause)) continue;
+    const rule = readClause(clause, context);
+    const last = rules.at(-1);
+    const onlyLimits = !rule.acts.length && rule.effect === 'unclear' && !rule.needs.length;
+    if (last && onlyLimits) {
+      // "Just this one." and "Only until Friday." belong to the sentence before them.
+      for (const k of ['count', 'until', 'from', 'limit', 'per', 'day', 'agent']) if (rule[k] !== undefined) last[k] = rule[k];
+      continue;
+    }
+    if (last && rule.effect === 'unclear' && !rule.acts.length) {
+      // A part I could not read may change the part before it, so the part before it stops allowing.
+      for (const r of rules) if (r.effect === 'allow') { r.effect = 'unclear'; r.why = `I could not read "${clause}"`; }
+      continue;
+    }
+    if (last && rule.effect === 'deny' && !rule.acts.length) rule.acts = [...last.acts];
+    rules.push(rule);
+  }
+  return rules.length ? rules : [{ effect: 'unclear', acts: [], needs: [], why: 'I cannot tell what it allows' }];
+}
+
+// A language model may help to read, but it can only make a rule narrower.
+// Whatever it adds that the plain reading does not have is thrown away.
+export function tighten(plain, model) {
+  const rank = { allow: 0, askfirst: 1, unclear: 2, deny: 3, takeback: 3 };
+  const out = { ...plain };
+  if ((rank[model.effect] ?? 2) > (rank[plain.effect] ?? 2)) out.effect = model.effect;
+  if (plain.effect === 'allow' && model.acts) out.acts = plain.acts.filter((a) => model.acts.includes(a));
+  if (plain.limit !== undefined && model.limit < plain.limit) out.limit = model.limit;
+  if (model.count && !(plain.count <= model.count)) out.count = model.count;
+  if (model.until && !(plain.until <= model.until)) out.until = model.until;
+  if (model.agent && !plain.agent) out.agent = model.agent;
+  if (plain.effect === 'allow' && model.needs) out.needs = [...plain.needs, ...model.needs];
+  if (out.effect === 'allow' && !out.acts.length) { out.effect = 'unclear'; out.why = 'the readings do not agree'; }
+  return out;
+}
+
+const VERB = { pay: 'spending', book: 'booking', publish: 'publishing', send: 'sending', agree: 'agreeing to terms', delete: 'deleting', share: 'giving access' };
+const list = (xs, joiner = 'or') => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${joiner} ${xs.at(-1)}`;
+
+// The rule in plain words, shown to the person when they say it.
+export function inWords(rule) {
+  if (rule.effect === 'unclear') return `Not clear, so it allows nothing: ${rule.why}.`;
+  if (rule.effect === 'takeback') return 'Takes back an earlier sentence.';
+  const head = { allow: 'Allows', deny: 'Forbids', askfirst: 'Ask first before' }[rule.effect];
+  const parts = [`${head} ${list(rule.acts.map((a) => VERB[a])) || 'anything'}`];
+  for (const n of rule.needs) parts.push(`${n.role === 'where' ? 'to' : 'about'} "${list(n.either.map((e) => e.join(' ')))}"`);
+  if (rule.over) parts.push(`above $${rule.limit}`);
+  else if (rule.limit !== undefined) parts.push(`up to $${rule.limit} ${rule.per === 'each' ? 'each time' : 'in total'}`);
+  if (rule.count) parts.push(rule.count === 1 ? 'one time only' : `${rule.count} times`);
+  if (rule.day) parts.push(`for ${rule.day}`);
+  if (rule.from) parts.push(`from ${rule.from}`);
+  if (rule.until) parts.push(`until ${rule.until}`);
+  if (rule.agent) parts.push(`by ${rule.agent} only`);
+  return `${parts.join(', ')}.`;
+}

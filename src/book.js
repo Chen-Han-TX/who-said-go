@@ -1,0 +1,291 @@
+// The record book: it keeps every sentence, decision and receipt in Meko and lets the judge decide.
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { Meko } from './meko.js';
+import { ACT_NAMES, inWords, read } from './read.js';
+import { answerRules, decide, describe, takebackTargets } from './decide.js';
+import { build, replay, restingOn, verifyTurns } from './record.js';
+import { createKeys, hash, loadKey, loadPeople, seal } from './seal.js';
+
+const SETUP = '0'.repeat(32); // Meko asks for a conversation id even when there is none yet.
+const NEAR_MEMORY = 0.3;
+
+export class Book {
+  constructor({ dir = '.whosaidgo', meko = new Meko(), clock = () => new Date().toISOString() } = {}) {
+    this.dir = resolve(dir); this.meko = meko; this.clock = clock; this.rooms = {};
+    if (existsSync(join(this.dir, 'config.json'))) {
+      this.config = JSON.parse(readFileSync(join(this.dir, 'config.json'), 'utf8'));
+      this.people = loadPeople(this.dir);
+    }
+  }
+
+  static async create({ name, person, passphrase, agents = [], ...options }) {
+    const book = new Book(options);
+    if (book.config) throw new Error(`There is already a record book in ${book.dir}`);
+    const pack = await book.meko.call('datapack_create', { name, conversation_id: SETUP });
+    await book.meko.call('datapack_update', { datapack_id: pack.datapack_id, conversation_id: SETUP, description: `Who Said Go: what ${person} said, and what agents did because of it` });
+    book.people = createKeys(book.dir, person, passphrase);
+    book.config = { name, person, agents, datapack: pack.datapack_id };
+    writeFileSync(join(book.dir, 'config.json'), JSON.stringify(book.config, null, 2));
+    return book;
+  }
+
+  get voice() { return `person:${this.config.person}`; }
+
+  // One Meko conversation for the person, and one for each agent.
+  async room(who) {
+    this.rooms[who] ??= (await this.meko.call('conversation_create', {
+      datapack_id: this.config.datapack, agent_id: who, session_id: `${this.config.datapack}/${who}`,
+      title: who === this.voice ? `What ${this.config.person} said` : `What ${who} asked and did`, metadata: { whosaidgo: 1 },
+    })).id;
+    return this.rooms[who];
+  }
+
+  async load() {
+    if (!this.config) throw new Error('No record book here yet. Run: whosaidgo init');
+    const { datapack } = this.config;
+    const turns = [];
+    const { conversations } = await this.meko.call('conversation_list', { datapack_id: datapack, conversation_id: SETUP, limit: 200 });
+    for (const c of conversations) {
+      for (let offset = 0; ; offset += 100) {
+        const page = await this.meko.call('conversation_get', { datapack_id: datapack, conversation_id: c.id, agent_id: c.agent_id, include_messages: true, limit: 100, offset });
+        for (const m of page.messages ?? []) turns.push({ text: m.metadata?.entry, seal: m.metadata?.seal, shown: m.input, conversation: c.id, agent: c.agent_id, at: m.created_at });
+        if ((page.messages ?? []).length < 100) break;
+      }
+    }
+    const checked = verifyTurns(turns, this.people, this.head());
+    return { ...checked, record: build(checked.entries, checked.damage) };
+  }
+
+  head() {
+    const file = join(this.dir, 'head.json');
+    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  }
+
+  // One writer at a time on this computer, so two agents cannot both take the last $10.
+  async locked(work) {
+    const lock = join(this.dir, 'lock');
+    for (let tries = 0; ; tries++) {
+      try { mkdirSync(lock); break; } catch {
+        if (tries > 200) throw new Error(`Another program is writing. If not, delete ${lock}`);
+        if (existsSync(lock) && Date.now() - statSync(lock, { throwIfNoEntry: false })?.mtimeMs > 60000) rmSync(lock, { recursive: true, force: true });
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    }
+    try { return await work(); } finally { rmSync(lock, { recursive: true, force: true }); }
+  }
+
+  async append(book, room, body, turn, key) {
+    const entry = { n: book.tip.n + 1, prev: book.tip.hash, at: this.clock(), ...body };
+    const text = JSON.stringify(entry);
+    await this.meko.call('conversation_add_message', {
+      datapack_id: this.config.datapack, conversation_id: await this.room(room), agent_id: room, seed: hash(text),
+      ...turn, metadata: { entry: text, seal: seal(text, key) },
+    });
+    book.tip = { n: entry.n, hash: hash(text) };
+    book.entries.push(entry);
+    writeFileSync(join(this.dir, 'head.json'), JSON.stringify(book.tip));
+    return entry;
+  }
+
+  async remember(room, content, metadata, role = 'assistant') {
+    const { results } = await this.meko.call('memory_add', {
+      datapack_id: this.config.datapack, conversation_id: await this.room(room), agent_id: room,
+      messages: [{ role, name: room, content }], metadata,
+    });
+    return results[0].id;
+  }
+
+  // ---- Only the person can do these three. They need the passphrase. ----
+
+  async say(words, { passphrase, heardBy = 'the person' } = {}) {
+    const rules = read(words, { now: this.clock(), heardBy, agents: this.config.agents });
+    const back = rules.find((r) => r.effect === 'takeback');
+    return back ? this.takeBack(null, words, { passphrase, heardBy, rule: back }) : this.speak({ words, rules, heardBy }, passphrase);
+  }
+
+  async answer(decisionId, yes, words, { passphrase, heardBy } = {}) {
+    return this.speak((book) => {
+      const deed = book.record.deeds.find((d) => d.id === decisionId);
+      if (!deed) throw new Error(`There is no ${decisionId}`);
+      if (deed.state !== 'asked') throw new Error(`${decisionId} is not waiting for an answer`);
+      return { words, answers: decisionId, yes, rules: answerRules(yes, deed.action), heardBy: heardBy ?? deed.agent };
+    }, passphrase);
+  }
+
+  async takeBack(id, words, { passphrase, heardBy = 'the person', rule } = {}) {
+    let target;
+    const entry = await this.speak((book) => {
+      const found = id ? book.record.sentences.filter((s) => s.id === id && !s.takenBack) : takebackTargets(book.record, rule);
+      if (found.length !== 1) {
+        throw new Error(found.length ? `Which one do you take back? ${found.map((s) => `${s.id}: "${s.words}"`).join(' / ')}` : 'I found no sentence like that to take back.');
+      }
+      [target] = found;
+      return { words, rules: [{ effect: 'takeback', acts: [], needs: [] }], takesBack: [target.id], heardBy };
+    }, passphrase);
+    const { record } = await this.load();
+    return { ...entry, tookBack: target, effects: restingOn(record, target.id) };
+  }
+
+  async speak(make, passphrase) {
+    const key = loadKey(this.dir, 'person', passphrase);
+    return this.locked(async () => {
+      const book = await this.load();
+      const body = typeof make === 'function' ? make(book) : make;
+      const id = `S${book.record.sentences.length + 1}`;
+      const reading = body.answers ? `${body.yes ? 'Yes' : 'No'} to exactly ${body.answers}.` : body.takesBack ? `Takes back ${body.takesBack.join(', ')}.` : body.rules.map(inWords).join(' ');
+      const entry = await this.append(book, this.voice, { kind: 'said', id, by: this.config.person, ...body }, { input: body.words, output: `${id}. ${reading}` }, key);
+      // The reading also becomes a Meko memory, so agents find it by meaning. It is a signpost, never proof.
+      await this.remember(this.voice, this.signpost(entry), { kind: 'reading', sentence: id }, 'user');
+      return { ...entry, reading };
+    });
+  }
+
+  signpost(s) { return `${s.by} said (${s.id}): "${s.words}"`; }
+
+  // ---- Agents use these. ----
+
+  checkAction(a) {
+    if (!a.agent) throw new Error('Say which agent is asking.');
+    if (!ACT_NAMES.includes(a.act)) throw new Error(`The action must be one of: ${ACT_NAMES.join(', ')}`);
+    if (!a.what) throw new Error('Say what it is about.');
+    if (a.amount !== undefined && !(a.amount > 0)) throw new Error('The amount must be more than 0.');
+    return Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'after', 'again'].includes(k)));
+  }
+
+  // The same judgement without writing anything down.
+  async judge(action) {
+    const { record } = await this.load();
+    return decide(record, this.checkAction(action), this.clock());
+  }
+
+  async ask({ because = [], ...request }) {
+    const action = this.checkAction(request);
+    for (const c of because) await this.heard({ agent: action.agent, ...c });
+    return this.locked(async () => {
+      const book = await this.load();
+      const around = await this.lookAround(action, because, book);
+      const at = this.clock();
+      const verdict = decide(book.record, action, at);
+      const id = `D${book.record.deeds.length + 1}`;
+      const next = { go: [`start ${id}`, 'do it', `report the receipt for ${id}`], ask: [`ask ${this.config.person}: ${verdict.question}`], no: ['do not do it'] }[verdict.verdict];
+      const body = { kind: 'decision', id, by: 'judge', at, agent: action.agent, action, ...verdict, ...around, ...(book.damage ? { damage: book.damage } : {}) };
+      return this.append(book, action.agent, body, {
+        input: `May I ${describe(action)}?`, output: `${verdict.verdict.toUpperCase()}. ${verdict.say}`, plan: next,
+        reasoning: [`Rule: ${verdict.rule}.`, ...verdict.steps.map((s) => `${s.sentence} ${s.result}: ${s.why}`), ...around.heard.map((h) => `Not counted, ${h.from}: "${h.words}"`)].join('\n'),
+      }, loadKey(this.dir, 'judge'));
+    });
+  }
+
+  // What Meko knows about this action. It is shown beside the decision, and it never decides.
+  async lookAround(action, because, book) {
+    const room = await this.room(action.agent);
+    const query = `${describe(action)} ${because.map((b) => b.words).join(' ')}`;
+    const base = { datapack_id: this.config.datapack, conversation_id: room, agent_id: action.agent };
+    const [near, signposts] = await Promise.all([
+      this.meko.call('context_search', { ...base, query, limit: 8 }),
+      this.meko.call('memory_search', { ...base, query: `${this.config.person} said (S1): what may be done`, limit: 100, filters: { kind: 'reading' } }),
+    ]);
+    const close = (near.results.memory ?? []).filter((m) => m.raw_similarity_score >= NEAR_MEMORY);
+    const heard = because.map((b) => ({ from: b.from, words: b.words, by: action.agent }));
+    for (const m of close) {
+      if (m.metadata?.kind === 'heard' && !heard.some((h) => h.words === m.metadata.words)) heard.push({ from: m.metadata.from, words: m.metadata.words, by: m.agent_id });
+    }
+    const know = (near.results.knowledge_base ?? []).filter((k) => k.distance <= 0.6);
+    const warnings = signposts.results.flatMap((m) => {
+      const s = book.record.sentences.find((x) => x.id === m.metadata.sentence);
+      return s && m.memory !== this.signpost(s) ? [{ kind: 'rewritten', sentence: s.id, now: m.memory }] : s ? [] : [{ kind: 'invented', now: m.memory }];
+    });
+    for (const f of book.forged) warnings.push({ kind: 'forged', now: f.words, name: f.name });
+    return {
+      heard,
+      lessons: know.filter((k) => k.metadata_filters?.source === 'memory').map((k) => ({ words: k.chunk_text, by: k.metadata_filters.agent_id })),
+      facts: know.filter((k) => k.metadata_filters?.source !== 'memory').map((k) => ({ words: k.chunk_text, document: k.document_id })),
+      warnings,
+    };
+  }
+
+  async step(id, kind, from, body, words) {
+    return this.locked(async () => {
+      const book = await this.load();
+      const deed = book.record.deeds.find((d) => d.id === id);
+      if (!deed) throw new Error(`There is no ${id}`);
+      if (book.damage) throw new Error(`Stop. ${book.damage}`);
+      if (deed.state === 'stopped') throw new Error(`Stop. ${this.config.person} took the sentence back (${deed.stoppedBy}).`);
+      if (!from.includes(deed.state)) throw new Error(`${id} is "${deed.state}", so it cannot be "${kind}" now`);
+      const extra = typeof body === 'function' ? await body(deed) : body;
+      return this.append(book, deed.agent, { kind, decision: id, by: 'judge', ...extra }, { input: `${id}: ${words}`, output: 'Written down.' }, loadKey(this.dir, 'judge'));
+    });
+  }
+
+  // Call this right before the action. It checks again, so a sentence taken back a second ago still stops it.
+  start(id) { return this.step(id, 'started', ['go'], {}, 'I am doing it now.'); }
+  fail(id, why) { return this.step(id, 'failed', ['started'], { why }, `It did not work: ${why}`); }
+
+  done(id, { paid, receipt } = {}) {
+    return this.step(id, 'done', ['started'], async (deed) => {
+      const body = {};
+      if (paid !== undefined) body.paid = paid;
+      if ((paid ?? 0) > (deed.action.amount ?? 0)) body.mismatch = `Allowed $${deed.action.amount ?? 0}, paid $${paid}`;
+      if (receipt) body.receipt = await this.keep(deed.agent, receipt);
+      return body;
+    }, 'It is done.');
+  }
+
+  async keep(agent, { name, type = 'text/plain', content }) {
+    const saved = await this.meko.call('artifact_put', {
+      datapack_id: this.config.datapack, conversation_id: await this.room(agent), agent_id: agent,
+      filename: name, content_type: type, content_base64: Buffer.from(content).toString('base64'),
+    });
+    return { name, hash: saved.content_hash, type };
+  }
+
+  // Something that is not the person's own voice: an e-mail, a web page, another agent.
+  async heard({ agent, from, words }) {
+    return this.remember(agent, `Heard from ${from}, not from ${this.config.person}: "${words}"`, { kind: 'heard', from, words });
+  }
+
+  // A lesson one agent learned. It moves into the shared knowledge, so every agent sees it.
+  async learn({ agent, words }) {
+    const id = await this.remember(agent, words, { kind: 'lesson' });
+    await this.meko.call('memory_promote', { datapack_id: this.config.datapack, conversation_id: await this.room(agent), agent_id: agent, memory_ids: [id] });
+    return id;
+  }
+
+  async addDocument(agent, path) {
+    const base = { datapack_id: this.config.datapack, conversation_id: await this.room(agent), agent_id: agent };
+    const up = await this.meko.call('knowledgebase_upload_file', { ...base, path: resolve(path) });
+    for (let i = 0; i < 60; i++) {
+      const s = await this.meko.call('knowledgebase_document_status', { ...base, document_key: up.document_key });
+      if (s.state === 'completed') return { name: basename(path), key: up.document_key };
+      if (s.state === 'failed') throw new Error(`Meko could not read ${path}: ${s.message}`);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    throw new Error(`Meko did not finish reading ${path}`);
+  }
+
+  // ---- Looking back ----
+
+  async trace(id) {
+    const { record } = await this.load();
+    const deed = record.deeds.find((d) => d.id === id);
+    if (!deed) throw new Error(`There is no ${id}`);
+    return { deed, sentence: record.sentences.find((s) => s.id === deed.sentence) ?? null };
+  }
+
+  async history() {
+    const { entries, record, forged, damage } = await this.load();
+    return { config: { name: this.config.name, person: this.config.person, agents: this.config.agents }, entries, ...record, forged, damage, replay: replay(entries) };
+  }
+
+  // Meko's own call log for an agent: what it looked up before each decision.
+  async lookups(agent) {
+    const thread = await this.meko.rest(`/datapacks/${this.config.datapack}/conversations/${await this.room(agent)}`);
+    return thread.conversation.thread.map((t) => ({ input: t.input, calls: t.calls.map((c) => ({ tool: c.tool, ms: c.ms, found: c.memory_n + c.kb_n + c.conversation_n })) }));
+  }
+
+  async destroy() {
+    await this.meko.call('datapack_delete', { datapack_id: this.config.datapack, conversation_id: SETUP });
+    rmSync(this.dir, { recursive: true, force: true });
+  }
+}
