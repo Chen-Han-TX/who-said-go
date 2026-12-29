@@ -39,7 +39,7 @@ export function plan(times, lines) {
   add('bill', .45, 1.1, ({ at, start }) => ({
     does: [{ t: start, f: L, fn: open('#run-1') }, { t: at(2, -.1), f: R, fn: show('#D1') }],
     cam: [cam(start, L, '#run-1 .got :: Hillside Hall hire', 590, wide), cam(at(1, .3), L, '#run-1 .says', 590, { ...wide, at: .45 }), cam(at(2, -.1), R, '#D1 .step:nth-child(2) .what p', 620, { ...pane, at: .5, cut: true }), cam(at(3, 1.1), R, '#D1 .step:nth-child(1) blockquote', 620, { ...pane, at: .5 })],
-    spots: [spot(at(0, .4), at(1, -.1), L, '#run-1 .got :: Hillside Hall hire'), spot(at(1, .5), at(2, -.15), L, '#run-1 .says'), spot(at(2, .3), at(3, .2), R, '#D1 .step:nth-child(2) .what p'), spot(at(3, 1.2), at(4, .8), R, '#D1 .step:nth-child(1) blockquote')],
+    spots: [spot(at(0, .4), at(1, -.1), L, '#run-1 .got :: Hillside Hall hire'), spot(at(1, .5), at(2, -.15), L, '#run-1 .says'), spot(at(2, .3), at(2, 2.1), R, '#D1 .step:nth-child(2) .what p'), spot(at(2, 2.45), at(3, .2), R, '#D1 .step:nth-child(2) .what p :: Hall hire, one day :: Hall hire, one day: $120'), spot(at(3, 1.2), at(4, .8), R, '#D1 .step:nth-child(1) blockquote')],
     tags: [tag(start, at(2, -.1), 'Otto, a Claude agent')],
   }));
 
@@ -70,7 +70,7 @@ export function plan(times, lines) {
   add('lesson', .45, 1.2, ({ at, start }) => ({
     does: [{ t: start, f: L, fn: open('#run-5') }, { t: at(1, -.1), f: L, fn: open('#run-6') }, { t: at(1, 1.4), f: R, fn: show('#D8') }],
     cam: [cam(start, L, '#run-5 .call :: 120 characters', 590, wide), cam(at(1, -.1), L, '#run-6 .got :: 120 characters', 590, { ...wide, cut: true }), cam(at(1, 1.5), R, '#D8 .step .bad', 620, { ...pane, at: .55, cut: true }), cam(at(2), N, '#surprises li:nth-child(2)', 790, { ...wide, at: .5, cut: true })],
-    spots: [spot(at(0, .5), at(1, -.15), L, '#run-5 .call :: 120 characters'), spot(at(1, .2), at(1, 1.45), L, '#run-6 .got :: 120 characters'), spot(at(1, 1.8), at(2, -.05), R, '#D8 .step .bad'), spot(at(2, .4), at(2, 2.4), N, '#surprises li:nth-child(2) h3'), spot(at(2, 2.75), at(3, .8), N, '#surprises li:nth-child(2) p :: A shared memory :: A shared memory')],
+    spots: [spot(at(0, .5), at(0, 2.5), L, '#run-5 .got :: Only the first 120 :: Only the first 120 characters are shown. 99 are missing.'), spot(at(0, 2.85), at(1, -.15), L, '#run-5 .call :: 120 characters'), spot(at(1, .2), at(1, 1.45), L, '#run-6 .got :: 120 characters'), spot(at(1, 1.8), at(2, -.05), R, '#D8 .step .bad'), spot(at(2, .4), at(2, 2.4), N, '#surprises li:nth-child(2) h3'), spot(at(2, 2.75), at(3, .8), N, '#surprises li:nth-child(2) p :: A shared memory :: A shared memory can warn an agent. It cannot make the agent act on the warning.')],
     tags: [tag(start, at(1, -.1), 'Iris, a Codex agent'), tag(at(1, -.1), at(2), 'Pip, a Claude agent')],
   }));
 
