@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { basename, join, resolve } from 'node:path';
 import { Meko } from './meko.js';
 import { ACT_NAMES, inWords, read, words } from './read.js';
-import { answerRules, decide, describe, takebackTargets } from './decide.js';
+import { answerRules, decide, describe, listedPrice, takebackTargets } from './decide.js';
 import { build, replay, restingOn, verifyTurns } from './record.js';
 import { createKeys, hash, loadKey, loadPeople, seal } from './seal.js';
 
@@ -150,17 +150,17 @@ export class Book {
     if (!ACT_NAMES.includes(a.act)) throw new Error(`The action must be one of: ${ACT_NAMES.join(', ')}`);
     if (!a.what) throw new Error('Say what it is about.');
     if (a.amount !== undefined && !(a.amount > 0)) throw new Error('The amount must be more than 0.');
-    return Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'after', 'again'].includes(k)));
+    return Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'bill', 'text', 'after', 'again'].includes(k)));
   }
 
   // The same judgement without writing anything down.
-  async judge(action) {
+  async judge(request) {
     const { record } = await this.load();
-    return decide(record, this.checkAction(action), this.clock());
+    return decide(record, await this.withPrice(this.checkAction(request)), this.clock());
   }
 
   async ask({ because = [], ...request }) {
-    const action = this.checkAction(request);
+    const action = await this.withPrice(this.checkAction(request));
     for (const c of because) await this.heard({ agent: action.agent, ...c });
     return this.locked(async () => {
       const book = await this.load();
@@ -174,6 +174,31 @@ export class Book {
         input: `May I ${describe(action)}?`, output: `${verdict.verdict.toUpperCase()}. ${verdict.say}`, plan: next,
         reasoning: [`Rule: ${verdict.rule}.`, ...verdict.steps.map((s) => `${s.sentence} ${s.result}: ${s.why}`), ...around.heard.map((h) => `Not counted, ${h.from}: "${h.words}"`)].join('\n'),
       }, loadKey(this.dir, 'judge'));
+    });
+  }
+
+  // Checks a payment against the shared documents. This can only turn a go into a question.
+  async withPrice(action) {
+    if (action.act !== 'pay') return action;
+    const { results } = await this.meko.call('knowledgebase_search', { datapack_id: this.config.datapack, conversation_id: await this.room(action.agent), agent_id: action.agent, query: `price of ${action.what} ${action.to ?? ''}` });
+    const listed = listedPrice(action, results.filter((k) => k.metadata_filters?.source !== 'memory').map((k) => k.chunk_text));
+    return listed ? { ...action, listed } : action;
+  }
+
+  async lookUp(agent, question) {
+    const near = await this.meko.call('context_search', { datapack_id: this.config.datapack, conversation_id: await this.room(agent), agent_id: agent, query: question, limit: 5 });
+    const know = near.results.knowledge_base ?? [];
+    return {
+      documents: know.filter((k) => k.metadata_filters?.source !== 'memory').map((k) => k.chunk_text),
+      lessons: know.filter((k) => k.metadata_filters?.source === 'memory').map((k) => `${k.metadata_filters.agent_id}: ${k.chunk_text}`),
+    };
+  }
+
+  // Something the gate did not let through.
+  async block({ agent, ...body }) {
+    return this.locked(async () => {
+      const book = await this.load();
+      return this.append(book, agent, { kind: 'blocked', by: 'judge', agent, ...body }, { input: `The gate stopped ${body.tool}${body.decision ? ` for ${body.decision}` : ''}.`, output: body.why }, loadKey(this.dir, 'judge'));
     });
   }
 
@@ -223,12 +248,12 @@ export class Book {
   }
 
   // Call this right before the action. It checks again, so a sentence taken back a second ago still stops it.
-  start(id) { return this.step(id, 'started', ['go'], {}, 'I am doing it now.'); }
-  fail(id, why) { return this.step(id, 'failed', ['started'], { why }, `It did not work: ${why}`); }
+  start(id, actor) { return this.step(id, 'started', ['go'], { actor }, 'I am doing it now.'); }
+  fail(id, why, actor) { return this.step(id, 'failed', ['started'], { why, actor }, `It did not work: ${why}`); }
 
-  done(id, { paid, receipt } = {}) {
+  done(id, { paid, receipt, notice, actor } = {}) {
     return this.step(id, 'done', ['started'], async (deed) => {
-      const body = {};
+      const body = { ...(notice ? { notice } : {}), ...(actor ? { actor } : {}) };
       if (paid !== undefined) body.paid = paid;
       if ((paid ?? 0) > (deed.action.amount ?? 0)) body.mismatch = `Allowed $${deed.action.amount ?? 0}, paid $${paid}`;
       if (receipt) body.receipt = await this.keep(deed.agent, receipt);

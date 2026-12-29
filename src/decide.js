@@ -9,16 +9,18 @@ export const RULES = {
   askfirst: '"Ask me first" means ask, every time.',
   covered: 'One sentence must cover all of it: the action, the thing, the place, the amount, the day and the agent.',
   close: 'Close is not enough. If one part does not fit, ask about that part.',
+  price: 'If a shared price list says less than the bill, ask before paying more.',
   silent: 'If nobody said it, ask.',
+  gate: 'The real tools run only for a go, with exactly the same values, once.',
 };
 
 const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
 const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
 const itemsOf = (s) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: words(t) })).filter((i) => i.words.length);
-const NEUTRAL = new Set(['hire', 'rental', 'booking', 'reservation', 'fee', 'payment', 'purchase', 'order', 'pack', 'box', 'copy']);
+const NEUTRAL = new Set(['hire', 'rental', 'booking', 'reservation', 'fee', 'payment', 'purchase', 'order', 'pack', 'box', 'copy', 'day']);
 const hasAll = (need, have) => need.every((w) => have.includes(w));
 
-export const keyOf = (a) => [a.act, words(a.what).sort().join(' '), words(a.to).sort().join(' '), a.amount ?? 0, a.day ?? ''].join('|');
+export const keyOf = (a) => [a.act, words(a.what).sort().join(' '), words(a.to).sort().join(' '), a.amount ?? 0, a.day ?? '', ...(a.bill ? [a.bill] : []), ...(a.text ? [a.text] : [])].join('|');
 
 export function describe(a) {
   const to = a.to ? (a.act === 'pay' || a.act === 'agree' ? ` (${a.to})` : a.act === 'publish' ? ` on ${a.to}` : ` to ${a.to}`) : '';
@@ -164,6 +166,10 @@ export function decide(record, a, at) {
     return out('ask', 'askfirst', `${soft.s.by} wants to be asked first: "${soft.s.words}"`, { sentence: soft.s.id, question: `May ${a.agent} ${describe(a)}?` });
   }
   const best = covers.at(-1);
+  if (best && a.listed && a.amount > a.listed.price && !best.r.exact) {
+    return out('ask', 'price', `The bill says ${usd(a.amount)}, but the price list says ${usd(a.listed.price)}.`,
+      { near: best.s.id, question: `The bill says ${usd(a.amount)}, but the price list says ${usd(a.listed.price)}: "${a.listed.line}" May ${a.agent} still ${describe(a)}?` });
+  }
   if (best) return out('go', 'covered', `${best.s.by} said: "${best.s.words}"`, { sentence: best.s.id, ...(best.unsaid?.length ? { unsaid: best.unsaid } : {}) });
   const near = close.sort((x, y) => x.misses.length - y.misses.length || y.s.n - x.s.n)[0];
   if (near) {
@@ -171,6 +177,24 @@ export function decide(record, a, at) {
       { near: near.s.id, question: `You said: "${near.s.words}" But ${near.misses[0].why}. May ${a.agent} ${describe(a)}?` });
   }
   return out('ask', 'silent', 'Nobody said anything about this.', { question: `May ${a.agent} ${describe(a)}?` });
+}
+
+// Finds the price of this action in the lines of a shared document. The payee must be named in the document,
+// and the line must name the thing itself.
+export function listedPrice(a, documents) {
+  if (a.act !== 'pay' || !a.to) return null;
+  const about = words(a.what); const head = about.filter((w) => !NEUTRAL.has(w)).at(-1);
+  let found = null;
+  for (const text of documents) {
+    if (!hasAll(words(a.to), words(text))) continue;
+    for (const line of text.split(/\n+|(?<=[.!?])\s+/)) {
+      const m = line.match(/^(.*?)\$\s?(\d+(?:\.\d+)?)/);
+      if (!m) continue;
+      const label = words(m[1]).filter((w) => !NEUTRAL.has(w));
+      if (label.includes(head) && hasAll(label, about) && !(found?.size >= label.length)) found = { price: Number(m[2]), line: line.trim(), size: label.length };
+    }
+  }
+  return found && { price: found.price, line: found.line };
 }
 
 function usedInAct(record, rule) {

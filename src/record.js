@@ -29,7 +29,7 @@ export function verifyTurns(turns, people, head) {
 }
 
 export function build(entries, damage = null) {
-  const record = { sentences: [], deeds: [], damage };
+  const record = { sentences: [], deeds: [], blocked: [], damage };
   const deed = (id) => record.deeds.find((d) => d.id === id);
   for (const e of entries) {
     if (e.kind === 'said') {
@@ -43,11 +43,13 @@ export function build(entries, damage = null) {
       }
     } else if (e.kind === 'decision') {
       record.deeds.push({ ...e, state: e.verdict === 'go' ? 'go' : e.verdict === 'no' ? 'refused' : 'asked' });
+    } else if (e.kind === 'blocked') {
+      record.blocked.push(e);
     } else if (deed(e.decision)) {
       const d = deed(e.decision);
-      if (e.kind === 'started') { d.state = 'started'; d.startedAt = e.at; }
-      if (e.kind === 'failed') { d.state = 'failed'; d.failure = e.why; }
-      if (e.kind === 'done') { d.late = d.state === 'stopped'; d.state = 'done'; d.doneAt = e.at; d.paid = e.paid; d.receipt = e.receipt; d.mismatch = e.mismatch; }
+      if (e.kind === 'started') { d.state = 'started'; d.startedAt = e.at; d.startedN = e.n; }
+      if (e.kind === 'failed') { d.state = 'failed'; d.failure = e.why; d.failedAt = e.at; }
+      if (e.kind === 'done') { d.late = d.state === 'stopped'; d.state = 'done'; d.doneAt = e.at; d.paid = e.paid; d.receipt = e.receipt; d.mismatch = e.mismatch; d.notice = e.notice; d.actor = e.actor; d.outside = e.outside; }
     }
   }
   return record;

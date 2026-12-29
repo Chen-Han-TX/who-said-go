@@ -25,14 +25,15 @@ For anyone:
   trace [D1]                            from an action back to the sentence
   check                                 run every past decision again, look for damage
   report [page.html]                    the audit page, one file
-  mcp                                   MCP server for agents (stdio). It cannot say, answer or revoke.
+  gate --outside <url>                  hold the real tools (key in WHOSAIDGO_OUTSIDE_KEY); prints one token per agent
+  mcp                                   MCP server for one agent (stdio), needs WHOSAIDGO_GATE and WHOSAIDGO_TOKEN
 
 Actions: pay, book, publish, send, agree, delete, share. The record book is in ./.whosaidgo (or --dir).
 `;
 
 const { values: o, positionals: [command, ...rest] } = parseArgs({
   allowPositionals: true,
-  options: Object.fromEntries(['dir', 'person', 'agents', 'name', 'agent', 'act', 'what', 'to', 'amount', 'day', 'after', 'heard', 'heard-from', 'heard-by', 'paid', 'receipt'].map((k) => [k, { type: 'string' }])
+  options: Object.fromEntries(['dir', 'person', 'agents', 'name', 'agent', 'act', 'what', 'to', 'amount', 'day', 'after', 'heard', 'heard-from', 'heard-by', 'paid', 'receipt', 'outside', 'port'].map((k) => [k, { type: 'string' }])
     .concat([['again', { type: 'boolean' }], ['json', { type: 'boolean' }], ['help', { type: 'boolean' }]])),
 });
 
@@ -117,7 +118,14 @@ const commands = {
     process.exitCode = h.damage || wrong.length ? 1 : 0;
   },
   async report() { const file = rest[0] ?? 'whosaidgo.html'; writeFileSync(file, page(await book.history())); return `Wrote ${file}`; },
-  async mcp() { const { serve } = await import('../src/mcp.js'); await serve(book); },
+  async mcp() { const { serve } = await import('../src/mcp.js'); await serve({ gate: process.env.WHOSAIDGO_GATE, token: process.env.WHOSAIDGO_TOKEN }); },
+  async gate() {
+    const { Gate, agentTokens, serveGate } = await import('../src/gate.js');
+    const { townAdapter } = await import('../src/outside.js');
+    const tokens = agentTokens(book.dir, book.config.agents);
+    const { url } = await serveGate(new Gate({ book, outside: townAdapter({ url: o.outside, key: process.env.WHOSAIDGO_OUTSIDE_KEY }) }), tokens, number(o.port, 'port'));
+    console.log(`The gate is open at ${url}\n${Object.entries(tokens).map(([a, t]) => `${a}: WHOSAIDGO_GATE=${url} WHOSAIDGO_TOKEN=${t}`).join('\n')}`);
+  },
 };
 
 function tookBack(s) {
@@ -127,11 +135,11 @@ function tookBack(s) {
 
 if (o.help || !commands[command]) { console.log(HELP); process.exit(command && !o.help ? 2 : 0); }
 try {
-  if (!book.config && command !== 'init') throw new Error('No record book here yet. Start with: whosaidgo init --person Maya --agents Iris,Otto');
+  if (!book.config && !['init', 'mcp'].includes(command)) throw new Error('No record book here yet. Start with: whosaidgo init --person Maya --agents Iris,Otto');
   const text = await commands[command]();
   if (text) console.log(text);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
 }
-if (command !== 'mcp') process.stdin.destroy?.();
+if (!['mcp', 'gate'].includes(command)) process.stdin.destroy?.();
