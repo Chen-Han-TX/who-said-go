@@ -1,6 +1,6 @@
 // Turns the sealed entries into what the judge needs. Pure code: entries in, record out.
 import { hash, sealed } from './seal.js';
-import { decide } from './decide.js';
+import { answerRules, decide } from './decide.js';
 
 // turns: [{ text, seal, shown, conversation }] in any order, as they come back from Meko.
 export function verifyTurns(turns, people, head) {
@@ -37,7 +37,11 @@ export function build(entries, damage = null) {
   const deed = (id) => record.deeds.find((d) => d.id === id);
   for (const e of entries) {
     if (e.kind === 'said') {
-      record.sentences.push({ id: e.id, n: e.n, by: e.by, at: e.at, words: e.words, rules: e.rules, answers: e.answers, yes: e.yes, heardBy: e.heardBy, takesBack: e.takesBack });
+      // Older replies stored a lossy key. Bind them to the sealed question itself.
+      const question = e.answers && deed(e.answers);
+      const rules = question && e.rules[0]?.exact && !e.rules[0].exact.startsWith('[')
+        ? answerRules(e.yes, question.action) : e.rules;
+      record.sentences.push({ id: e.id, n: e.n, by: e.by, at: e.at, words: e.words, rules, answers: e.answers, yes: e.yes, heardBy: e.heardBy, takesBack: e.takesBack });
       for (const id of e.takesBack ?? []) {
         const s = record.sentences.find((x) => x.id === id);
         if (s) s.takenBack = e.id;

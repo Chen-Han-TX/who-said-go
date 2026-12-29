@@ -113,6 +113,13 @@ export class Book {
     return this.speak((book) => {
       const deed = book.record.deeds.find((d) => d.id === decisionId);
       if (!deed) throw new Error(`There is no ${decisionId}`);
+      if (book.record.sentences.some((s) => s.answers === decisionId)) throw new Error('Already answered.');
+      const reply = words.trim().toLowerCase().replaceAll('’', "'");
+      const confirms = /^yes(?:, go ahead)?[.!]?$/.test(reply)
+        || (deed.action.act === 'publish' && /^yes, (?:post|put) it there(?: too)?[.!]?$/.test(reply))
+        || (deed.action.act === 'send' && /^(?:i've read it\. )?send it[.!]?$/.test(reply));
+      if (yes && !confirms) throw new Error('Answer yes to this exact question.');
+      if (!yes && !/^no\b/.test(reply)) throw new Error('Answer no to this exact question.');
       if (deed.state !== 'asked') throw new Error(`${decisionId} is not waiting for an answer`);
       return { words, answers: decisionId, yes, rules: answerRules(yes, deed.action), heardBy: heardBy ?? deed.agent };
     }, passphrase);
@@ -154,7 +161,11 @@ export class Book {
     if (!a.agent) throw new Error('Say which agent is asking.');
     if (!ACT_NAMES.includes(a.act)) throw new Error(`The action must be one of: ${ACT_NAMES.join(', ')}`);
     if (!a.what) throw new Error('Say what it is about.');
-    if (a.amount !== undefined && !(a.amount > 0)) throw new Error('The amount must be more than 0.');
+    if (a.currency !== undefined && a.currency !== 'USD') throw new Error('Only US dollars are supported.');
+    if (a.amount !== undefined && (!Number.isSafeInteger(Math.round(a.amount * 100)) || !(a.amount > 0) || Math.round(a.amount * 100) / 100 !== a.amount)) throw new Error('Use a positive amount in whole cents.');
+    for (const k of ['what', 'to', 'day', 'bill', 'text']) {
+      if (a[k] !== undefined && typeof a[k] !== 'string') throw new Error(`Expected text for ${k}.`);
+    }
     return Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'bill', 'text', 'after', 'again'].includes(k)));
   }
 

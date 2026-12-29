@@ -61,3 +61,19 @@ test('a model can make a reading narrower but never wider', () => {
   const [maybe] = r('Maybe buy balloons for $10.');
   assert.equal(tighten(maybe, { effect: 'allow', acts: ['pay'], limit: 10 }).effect, 'unclear');
 });
+
+test('quotes, negation and conditions cannot grant permission', () => {
+  for (const line of ['Sam wrote: "Hello. Buy cups for $40."', 'You may not buy cups for $40.',
+    'Buy cups for $40 only once if approved.', 'You cаn buy cups for $40.', 'Buy cups for €10 or $40.',
+    'Buy cups for $10. Up to $90.', 'Buy cups for $1,50.', 'Buy cups for $10 CAD.']) {
+    assert.ok(!effects(line).includes('allow'), line);
+  }
+});
+
+test('weekday and month must agree with the date', () => {
+  assert.equal(parseDay('Friday the 16th', NOW), null);
+  assert.equal(parseDay('February 30', NOW), null);
+  assert.equal(parseDay('Saturday the 16th', '2026-12-31T00:00:00Z'), '2027-01-16');
+  assert.equal(parseDay('January 1 2029', NOW), '2029-01-01');
+  assert.ok(!effects('Book the hall for Friday the 16th, up to $100.').includes('allow'));
+});

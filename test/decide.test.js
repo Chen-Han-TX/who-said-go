@@ -188,3 +188,24 @@ test('no way of making a request wider gets through', () => {
   }
   assert.ok(tried > 70, `${tried} tried`);
 });
+
+test('an exact reply cannot move to another address', () => {
+  const note = { agent: 'Pip', act: 'send', what: 'notice', to: 'one@school.org', text: 'Hi' };
+  const record = said({ words: 'Yes.', rules: answerRules(true, note) });
+  assert.notEqual(decide(record, { ...note, to: 'school@one.org' }, AT).verdict, 'go');
+});
+
+test('a lower total cannot fall back to an older grant', () => {
+  const record = did(said(CUPS, 'Buy paper cups, up to $15.'), pay('paper cups', 10), { sentence: 'S2' });
+  assert.notEqual(decide(record, pay('paper cups', 8), AT).verdict, 'go');
+});
+
+test('cents add exactly and under excludes the limit', () => {
+  check(did(said('Buy cups and napkins for $0.30.'), pay('cups', 0.1)), pay('napkins', 0.2), 'go', 'covered');
+  assert.notEqual(decide(said('Buy cups for under $20.'), pay('cups', 20), AT).verdict, 'go');
+});
+
+test('a named recipient cannot be hidden in the description', () => {
+  assert.notEqual(decide(said(POSTER), publish('poster library notice board', ''), AT).verdict, 'go');
+  assert.notEqual(decide(said(POSTER), publish('poster', 'library notice board а'), AT).verdict, 'go');
+});

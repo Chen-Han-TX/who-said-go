@@ -154,3 +154,12 @@ test('an empty lookup cannot release an in-flight payment', async () => {
   await w.call('Juno', 'look_outside', { decision });
   assert.equal((await w.book.trace(decision)).deed.state, 'started');
 });
+
+test('one question cannot mint two approvals or turn no into yes', async () => {
+  const w = await world();
+  const { decision } = await w.call('Otto', 'may_i', cups);
+  await assert.rejects(w.answer(decision, true, 'No.'));
+  await assert.rejects(w.answer(decision, true, "I've read it. Send it."));
+  await w.answer(decision, true, 'Yes.');
+  await assert.rejects(w.answer(decision, true, 'Yes.'));
+});

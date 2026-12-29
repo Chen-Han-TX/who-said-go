@@ -19,6 +19,7 @@ export class Gate {
     check('action', allowed.act, tool, allowed.act === tool);
     if (tool === 'pay') {
       bill = await this.outside.bill(given.bill);
+      if (bill.currency !== undefined) check('currency', 'USD', bill.currency, bill.currency === 'USD');
       check('bill', allowed.bill, given.bill, allowed.bill === given.bill);
       check('what', allowed.what, bill.items, same(allowed.what, bill.items));
       check('payee', allowed.to, bill.from, same(allowed.to, bill.from));

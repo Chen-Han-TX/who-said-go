@@ -22,7 +22,7 @@ const SMALL = new Set(('a an the this that these those my our your their his her
   + 'anywhere everyone everybody').split(' '));
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-const DAY_WORDS = `(?:(?:this |next )?(?:${DAYS.join('|')})(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?|\\d{1,2} (?:${MONTHS.join('|')})|(?:${MONTHS.join('|')}) \\d{1,2}|the \\d{1,2}(?:st|nd|rd|th)|today|tonight|tomorrow)`;
+const DAY_WORDS = `(?:(?:(?:this |next )?(?:${DAYS.join('|')})(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?|\\d{1,2} (?:${MONTHS.join('|')})|(?:${MONTHS.join('|')}) \\d{1,2}|the \\d{1,2}(?:st|nd|rd|th)|today|tonight|tomorrow))(?:,? \\d{4})?\\b`;
 
 const clean = (s) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
 export const stem = (w) => w.replace(/'s?$/, '').replace(/(?<=..)(?:ies)$/, 'y').replace(/(?<=...)(?<!s)s$/, '');
@@ -38,15 +38,19 @@ export function parseDay(text, now) {
   if (/\btomorrow\b/.test(t)) return plus(1);
   const named = t.match(new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})|(${MONTHS.join('|')}) (\\d{1,2})`));
   const nextDate = (month, date) => {
+    const year = t.match(/\b(\d{4})\b/);
     const make = (y) => new Date(Date.UTC(y, month, date));
-    const d = make(base.getUTCFullYear());
-    return day(day(d) < plus(0) ? make(base.getUTCFullYear() + 1) : d);
+    let d = make(year ? Number(year[1]) : base.getUTCFullYear());
+    if (!year && day(d) < plus(0)) d = make(base.getUTCFullYear() + 1);
+    return d.getUTCMonth() === month ? day(d) : null;
   };
   if (named) return nextDate(MONTHS.indexOf(named[2] ?? named[3]), Number(named[1] ?? named[4]));
   const nth = t.match(/\b(\d{1,2})(?:st|nd|rd|th)\b/);
   if (nth) {
     let d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), Number(nth[1])));
     if (day(d) < plus(0)) d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, Number(nth[1])));
+    const weekday = DAYS.findIndex((name) => t.includes(name));
+    if (d.getUTCDate() !== Number(nth[1]) || (weekday >= 0 && weekday !== d.getUTCDay())) return null;
     return day(d);
   }
   const weekday = DAYS.findIndex((d) => t.includes(d));
@@ -58,7 +62,7 @@ export function parseDay(text, now) {
 function clauses(text) {
   return clean(text)
     .replace(/\b(don't|do not) forget to\b|\bno problem,?|\bfeel free to\b/g, (m) => (m.startsWith('feel') ? 'you can' : ''))
-    .replace(/,?\s+(?:except(?: for)?|apart from|other than)\s+/g, ' but not ')
+    .replace(/(?<![.!?]),?\s+(?:except(?: for)?|apart from|other than)\s+/g, ' but not ')
     .replace(/,\s+(?=not (?!more|over|above))/g, ' but ')
     .split(/(?<=[.!?;])\s+|,?\s+but\s+|;\s*/).map((s) => s.trim()).filter(Boolean);
 }
@@ -83,11 +87,18 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if (money) {
     quote('limit', money);
     rule.limit = Number((money[1] ?? money[2]).replace(/,/g, ''));
+    const amount = money[1] ?? money[2];
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(amount.replace(/,$/, '')) || rule.limit <= 0) rule.unsure = 'the amount is unclear';
+    if (/\bunder\b/.test(money[0])) rule.limit = (Math.round(rule.limit * 100) - 1) / 100;
     rule.per = /each|per/.test(money[3] ?? '') ? 'each' : 'total';
   }
   if (/\$\s?\d|\d (?:dollars|usd)\b/.test(rest)) rule.unsure = 'it has two amounts, so I cannot tell which is for what';
   const day = take(new RegExp(`\\b(?:for |on )?${DAY_WORDS}`));
   if (day) { rule.day = parseDay(day[0], now); quote('day', day); }
+
+  if ([rule.day, rule.from, rule.until].includes(null) || new RegExp(`\\b${DAY_WORDS}`).test(rest)) rule.unsure = 'the date is unclear';
+  if (until && rule.until && until[0].startsWith('before ')) rule.until = new Date(Date.parse(rule.until) - 864e5).toISOString().slice(0, 10);
+  if (from && rule.from && from[0].startsWith('after ')) rule.from = new Date(Date.parse(rule.from) + 864e5).toISOString().slice(0, 10);
 
   // Who may use it. By default every agent of this person may.
   const named = agents.find((a) => new RegExp(`\\bonly ${a.toLowerCase()}\\b|^\\W*${a.toLowerCase()},? (can|may|only)\\b`).test(clause));
@@ -109,7 +120,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if (has(/\b(money|card)\b/) && !rule.acts.includes('pay')) rule.acts.push('pay');
 
   // What the sentence does.
-  const deny = has(/\b(don't|dont|do not|never|must not|mustn't|cannot|can't|stop|not allowed)\b|^(and )?(no|not)\b/);
+  const deny = has(/\b(don't|dont|do not|never|must not|mustn't|cannot|can't|stop|not(?! more than))\b|^(and )?(no|not)\b/);
   const allow = has(/\b(can|may|go ahead|fine to|ok(ay)? to|allowed to|happy for you to|please)\b/)
     || ACT_OF.has(clause.match(/^[a-z-]+/)?.[0]) || /^put up\b/.test(clause);
   if (has(/\b(forget (what i said|about|the)|i take (that |it )?back|changed my mind|no longer)\b/)) rule.effect = 'takeback';
@@ -117,7 +128,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   else if (has(/\b(said|says|wrote|told me|according to)\b/)) rule.why = "it repeats someone else's words";
   else if (has(/\b(maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
   else if (beforeSeen && (allow || deny || rule.acts.length)) rule.effect = 'askfirst';
-  else if (has(/\b(if|unless|as long as|once|when|provided)\b/) && !rule.count) rule.why = 'it has a condition I cannot check';
+  else if (/\b(if|unless|as long as|once|when|provided)\b/.test(rest)) rule.why = 'it has a condition I cannot check';
   else if (deny) rule.effect = 'deny';
   else if (allow) rule.effect = 'allow';
   if (rule.effect === 'unclear') rule.why ??= 'I cannot tell what it allows';
@@ -151,6 +162,9 @@ function readClause(clause, { now, heardBy, agents = [] }) {
 }
 
 export function read(text, context) {
+  if (/[^\x20-\x7e\s]|"|(?:^|\s)'\w|\b(?:eur|gbp|cad|aud|sgd|jpy|cny|euros?|pounds?|yen)\b|[a-z]\$/.test(clean(text))) {
+    return [{ effect: 'unclear', acts: [], needs: [], why: 'quoted words, unsupported characters or currency' }];
+  }
   const rules = [];
   for (const clause of clauses(text)) {
     if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)\b[^,]{0,12}[.!]?$/.test(clause)) continue;
@@ -158,7 +172,10 @@ export function read(text, context) {
     const last = rules.at(-1);
     const onlyLimits = !rule.acts.length && rule.effect === 'unclear' && !rule.needs.length;
     if (last && onlyLimits) {
-      // "Just this one." and "Only until Friday." belong to the sentence before them.
+      if (last.limit !== undefined && rule.limit !== undefined) {
+        last.effect = 'unclear'; last.why = 'it has two amounts'; continue;
+      }
+      // "Just this one."  and "Only until Friday." belong to the sentence before them.
       for (const k of ['count', 'until', 'from', 'limit', 'per', 'day', 'agent']) if (rule[k] !== undefined) last[k] = rule[k];
       Object.assign(last.quotes, rule.quotes);
       continue;

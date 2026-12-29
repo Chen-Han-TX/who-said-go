@@ -15,11 +15,13 @@ export const RULES = {
 };
 
 const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
+const addMoney = (a, b) => (Math.round(a * 100) + Math.round(b * 100)) / 100;
 const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
 const itemsOf = (s) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: words(t) })).filter((i) => i.words.length);
 const NEUTRAL = new Set(['hire', 'rental', 'booking', 'reservation', 'fee', 'payment', 'purchase', 'order', 'pack', 'box', 'copy', 'day']);
 const hasAll = (need, have) => need.every((w) => have.includes(w));
 
+const exactKey = (a) => JSON.stringify([a.act, a.what, a.to, a.amount, a.day, a.bill, a.text]);
 export const keyOf = (a) => [a.act, words(a.what).sort().join(' '), words(a.to).sort().join(' '), a.amount ?? 0, a.day ?? '', ...(a.bill ? [a.bill] : []), ...(a.text ? [a.text] : [])].join('|');
 
 export function describe(a) {
@@ -36,13 +38,14 @@ function fit(rule, a, used, at) {
   const misses = [];
   const add = (part, why) => misses.push({ part, why });
 
+  if (/[^\x20-\x7e]/.test(`${a.what}${a.to ?? ''}`)) add('thing', 'the name contains unsupported characters');
   const acts = rule.acts;
   const actFits = acts.includes(a.act) || (a.act === 'pay' && acts.includes('book') && rule.limit !== undefined);
   if (!actFits) return { related: false, misses: [{ part: 'action', why: 'it is about another kind of action' }] };
 
   const whatNeeds = rule.needs.filter((n) => n.role === 'what');
   const whereNeeds = rule.needs.filter((n) => n.role === 'where');
-  const place = to.length ? to : everything;
+  const place = ['publish', 'send', 'share'].includes(a.act) ? to : to.length ? to : everything;
   let named = 0;
   for (const n of whereNeeds) {
     if (n.either.some((p) => hasAll(p, place))) named++;
@@ -80,7 +83,7 @@ function fit(rule, a, used, at) {
   if (a.amount) {
     if (rule.limit === undefined) add('amount', `it names no amount, and this costs ${usd(a.amount)}`);
     else {
-      const sum = rule.per === 'each' ? a.amount : used.spent + a.amount;
+      const sum = rule.per === 'each' ? a.amount : addMoney(used.spent, a.amount);
       if (sum > rule.limit) {
         add('amount', used.spent && rule.per !== 'each'
           ? `${usd(used.spent)} of ${usd(rule.limit)} is used, and this would make it ${usd(sum)}`
@@ -94,8 +97,8 @@ function fit(rule, a, used, at) {
 function banned(rule, a, used) {
   if (!rule.acts.includes(a.act) && !(a.amount && rule.acts.includes('pay'))) return false;
   if (rule.agent && rule.agent !== a.agent) return false;
-  if (rule.over && !(used.spent + (a.amount ?? 0) > rule.limit)) return false;
-  if (rule.exact) return rule.exact === keyOf(a) && 'full';
+  if (rule.over && !(addMoney(used.spent, a.amount ?? 0) > rule.limit)) return false;
+  if (rule.exact) return rule.exact === exactKey(a) && 'full';
   const have = [...words(a.what), ...words(a.to)];
   if (!rule.needs.length) return 'full';
   if (rule.needs.every((n) => n.either.some((p) => hasAll(p, have)))) return 'full';
@@ -122,7 +125,7 @@ export function decide(record, a, at) {
 
   const usedBy = (id) => {
     const mine = record.deeds.filter((d) => d.sentence === id && ['go', 'started', 'done'].includes(d.state));
-    return { times: mine.length, spent: mine.reduce((sum, d) => sum + (d.paid ?? d.action.amount ?? 0), 0) };
+    return { times: mine.length, spent: mine.reduce((sum, d) => addMoney(sum, d.paid ?? d.action.amount ?? 0), 0) };
   };
   const bans = []; const covers = []; const close = [];
   for (const s of record.sentences) {
@@ -142,7 +145,7 @@ export function decide(record, a, at) {
         steps.push({ sentence: s.id, result: forbids ? 'forbids' : r.effect === 'deny' ? 'mayforbid' : 'askfirst', why: r.exact ? `the answer was no (${s.answers})` : inWords(r) });
       } else if (r.effect === 'allow') {
         if (r.exact) {
-          if (r.exact !== keyOf(a)) continue;
+          if (r.exact !== exactKey(a)) continue;
           if (r.agent && r.agent !== a.agent) { close.push({ s, r, misses: [{ part: 'agent', why: `the answer was for ${r.agent}` }] }); continue; }
           if (used.times >= 1) { steps.push({ sentence: s.id, result: 'close', why: 'it was one answer for one action, and it is used up' }); continue; }
           covers.push({ s, r }); steps.push({ sentence: s.id, result: 'covers', why: `an answer to exactly this question (${s.answers})` });
@@ -169,7 +172,8 @@ export function decide(record, a, at) {
     }
     return out('ask', 'askfirst', `${soft.s.by} wants to be asked first: "${soft.s.words}"`, { sentence: soft.s.id, question: `May ${a.agent} ${describe(a)}?` });
   }
-  const best = covers.at(-1);
+  const best = covers.filter((c) => !close.some((later) => later.s.n > c.s.n && !later.r.exact &&
+    later.misses.every((m) => ['amount', 'count', 'time'].includes(m.part)))).at(-1);
   if (best && a.listed && a.amount > a.listed.price && !best.r.exact) {
     return out('ask', 'price', `The bill says ${usd(a.amount)}, but the price list says ${usd(a.listed.price)}.`,
       { near: best.s.id, question: `The bill says ${usd(a.amount)}, but the price list says ${usd(a.listed.price)}: "${a.listed.line}" May ${a.agent} still ${describe(a)}?` });
@@ -203,12 +207,12 @@ export function listedPrice(a, documents) {
 
 function usedInAct(record, rule) {
   const mine = record.deeds.filter((d) => ['go', 'started', 'done'].includes(d.state) && d.action.amount && (!rule.needs.length || banned({ ...rule, over: false }, d.action, {})));
-  return { times: mine.length, spent: mine.reduce((sum, d) => sum + (d.paid ?? d.action.amount), 0) };
+  return { times: mine.length, spent: mine.reduce((sum, d) => addMoney(sum, d.paid ?? d.action.amount), 0) };
 }
 
 // The rules a "yes" or "no" makes. They are as wide as the question, and no wider.
 export function answerRules(yes, action) {
-  return [{ effect: yes ? 'allow' : 'deny', acts: [action.act], needs: [], exact: keyOf(action), ...(yes ? { count: 1, agent: action.agent } : {}) }];
+  return [{ effect: yes ? 'allow' : 'deny', acts: [action.act], needs: [], exact: exactKey(action), ...(yes ? { count: 1, agent: action.agent } : {}) }];
 }
 
 // Which sentences a "forget the cups" could mean.
