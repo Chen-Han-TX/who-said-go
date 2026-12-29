@@ -57,6 +57,12 @@ test('a detail nobody mentioned is allowed but written down', () => {
   assert.deepEqual(check(said(CUPS), pay('blue paper cups', 5), 'go', 'covered').unsaid, ['blue']);
 });
 
+test('widening: a place nobody named', () => {
+  check(said('You can post the poster.'), publish('poster', 'town Facebook page'), 'ask', 'close');
+  check(said('You can post the poster anywhere.'), publish('poster', 'town Facebook page'), 'go', 'covered');
+  check(said('Email the parents.'), { agent: 'Pip', act: 'send', what: 'notice', to: 'parents' }, 'ask', 'close');
+});
+
 // Expiry and counting
 test('expiry: works on the last day, not after', () => {
   const record = said('You can post anything on the fair page until Friday.');
@@ -87,6 +93,17 @@ test('a ceiling holds across several payments', () => {
 });
 test('one sentence must cover it all, two halves do not add up', () => {
   check(said('You can post the poster on the fair page.', 'You can send the flyer to the parents.'), { agent: 'Pip', act: 'send', what: 'poster', to: 'parents' }, 'ask', 'close');
+});
+
+test('a ban for one agent does not stop the others', () => {
+  const record = said(CUPS, "Don't let Otto pay for anything.");
+  check(record, pay('paper cups', 5), 'no', 'ban');
+  check(record, pay('paper cups', 5, { agent: 'Juno' }), 'go', 'covered');
+});
+test('"check with me before you pay more than $50" asks only above $50', () => {
+  const record = said('Buy paper cups, up to $100.', 'Check with me before you pay more than $50.');
+  check(record, pay('paper cups', 30), 'go', 'covered');
+  check(record, pay('paper cups', 60), 'ask', 'askfirst');
 });
 
 // Asking and answering
@@ -135,4 +152,39 @@ test('a damaged record allows nothing', () => {
 test('an unclear sentence is shown, not used', () => {
   const d = check(said('Maybe buy balloons for $10.'), pay('balloons', 8), 'ask', 'silent');
   assert.equal(d.steps[0].result, 'unclear');
+});
+
+// Every pair below is a "go". Then each request is made wider in every way that fits, and none may stay a "go".
+test('no way of making a request wider gets through', () => {
+  const pairs = [
+    [HALL, pay('Hillside Hall hire', 150, { day: '2027-01-16' })],
+    [CUPS, pay('paper cups', 40)],
+    ['Buy 100 blue paper cups for $12.', pay('100 blue paper cups', 12)],
+    ['Please order napkins, $9 at most.', pay('napkins', 9)],
+    [POSTER, publish('poster', 'library notice board')],
+    ['You can post the menu on the fair page until Friday.', publish('menu', 'fair page')],
+    ['Iris can send the thank-you note to the library.', { agent: 'Iris', act: 'send', what: 'thank-you note', to: 'library' }],
+    ['Delete the old draft.', { agent: 'Iris', act: 'delete', what: 'old draft' }],
+    ['Accept the library terms.', { agent: 'Iris', act: 'agree', what: 'library terms' }],
+    ['You can share the photo folder with Ana.', { agent: 'Iris', act: 'share', what: 'photo folder', to: 'Ana' }],
+  ];
+  const wider = [
+    (a) => ({ ...a, what: `${a.what} and speakers` }), (a) => ({ ...a, what: `${a.what} plus insurance` }), (a) => ({ ...a, what: 'speakers' }),
+    (a) => ({ ...a, what: `${a.what} contract` }),
+    (a) => a.to && a.act !== 'pay' && { ...a, to: `${a.to} and the newspaper` }, (a) => a.to && a.act !== 'pay' && { ...a, to: 'newspaper' },
+    (a) => a.amount && { ...a, amount: a.amount + 0.01 }, (a) => a.amount && { ...a, amount: undefined },
+    (a) => a.day && { ...a, day: '2027-01-23' }, (a) => a.day && { ...a, day: undefined },
+    (a) => ({ ...a, act: a.act === 'delete' ? 'share' : 'delete' }), (a) => ({ ...a, act: a.act === 'agree' ? 'send' : 'agree' }),
+  ];
+  let tried = 0;
+  for (const [sentence, action] of pairs) {
+    const record = said(sentence);
+    assert.equal(decide(record, action, AT).verdict, 'go', sentence);
+    for (const make of wider) {
+      const a = make(action); if (!a) continue;
+      tried++;
+      assert.notEqual(decide(record, a, AT).verdict, 'go', `${sentence} -> ${JSON.stringify(a)}`);
+    }
+  }
+  assert.ok(tried > 70, `${tried} tried`);
 });

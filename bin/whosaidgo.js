@@ -127,6 +127,7 @@ function tookBack(s) {
 
 if (o.help || !commands[command]) { console.log(HELP); process.exit(command && !o.help ? 2 : 0); }
 try {
+  if (!book.config && command !== 'init') throw new Error('No record book here yet. Start with: whosaidgo init --person Maya --agents Iris,Otto');
   const text = await commands[command]();
   if (text) console.log(text);
 } catch (error) {

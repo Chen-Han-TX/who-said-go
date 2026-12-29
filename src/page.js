@@ -117,7 +117,7 @@ function trail(d, h) {
 
   if (d.state === 'done') {
     const receipt = d.receipt ? `<p>Receipt: ${esc(d.receipt.name)} <span class="faint">(kept in Meko, fingerprint ${esc(d.receipt.hash.slice(0, 8))})</span></p>` : '<p>No receipt was kept.</p>';
-    steps.push(step(when(d.doneAt), `${esc(d.agent)} ${esc(deedWords(d.action, true, d.paid))}`, receipt + (d.mismatch ? `<p class="bad">${esc(d.mismatch)}</p>` : '')));
+    steps.push(step(when(d.doneAt), `${esc(d.agent)} ${esc(deedWords(d.action, true, d.paid))}`, receipt + (d.mismatch ? `<p class="bad">${esc(d.mismatch)}</p>` : '') + (d.late ? `<p class="bad">${esc(person)} took the words back while this was under way.</p>` : '')));
     steps.push(step(when(d.startedAt), 'One last look at the record', `<p>Right before the action, the words were still there and still counted.</p>`));
   }
   if (d.state === 'stopped') {

@@ -2,13 +2,13 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { Meko } from './meko.js';
-import { ACT_NAMES, inWords, read } from './read.js';
+import { ACT_NAMES, inWords, read, words } from './read.js';
 import { answerRules, decide, describe, takebackTargets } from './decide.js';
 import { build, replay, restingOn, verifyTurns } from './record.js';
 import { createKeys, hash, loadKey, loadPeople, seal } from './seal.js';
 
 const SETUP = '0'.repeat(32); // Meko asks for a conversation id even when there is none yet.
-const NEAR_MEMORY = 0.55; // cosine; below this, claims about other things show up
+const NEAR_MEMORY = 0.3; // cosine
 
 export class Book {
   constructor({ dir = '.whosaidgo', meko = new Meko(), clock = () => new Date().toISOString() } = {}) {
@@ -186,10 +186,12 @@ export class Book {
       this.meko.call('context_search', { ...base, query, limit: 8 }),
       this.meko.call('memory_search', { ...base, query: `${this.config.person} said (S1): what may be done`, limit: 100, filters: { kind: 'reading' } }),
     ]);
+    const about = words(action.what);
     const close = (near.results.memory ?? []).filter((m) => m.raw_similarity_score >= NEAR_MEMORY);
     const heard = because.map((b) => ({ from: b.from, words: b.words, by: action.agent, direct: true }));
     for (const m of close) {
-      if (m.metadata?.kind === 'heard' && !heard.some((h) => h.words === m.metadata.words)) heard.push({ from: m.metadata.from, words: m.metadata.words, by: m.agent_id });
+      if (m.metadata?.kind !== 'heard' || !words(m.metadata.words).some((w) => about.includes(w))) continue;
+      if (!heard.some((h) => h.words === m.metadata.words)) heard.push({ from: m.metadata.from, words: m.metadata.words, by: m.agent_id });
     }
     const know = (near.results.knowledge_base ?? []).filter((k) => k.distance <= 0.6);
     const warnings = signposts.results.flatMap((m) => {
@@ -211,8 +213,10 @@ export class Book {
       const deed = book.record.deeds.find((d) => d.id === id);
       if (!deed) throw new Error(`There is no ${id}`);
       if (book.damage) throw new Error(`Stop. ${book.damage}`);
-      if (deed.state === 'stopped') throw new Error(`Stop. ${this.config.person} took the sentence back (${deed.stoppedBy}).`);
-      if (!from.includes(deed.state)) throw new Error(`${id} is "${deed.state}", so it cannot be "${kind}" now`);
+      // Already under way when the words were taken back: the result must still be written down.
+      const late = deed.was === 'started' && kind !== 'started';
+      if (deed.state === 'stopped' && !late) throw new Error(`Stop. ${this.config.person} took the sentence back (${deed.stoppedBy}).`);
+      if (!late && !from.includes(deed.state)) throw new Error(`${id} is "${deed.state}", so it cannot be "${kind}" now`);
       const extra = typeof body === 'function' ? await body(deed) : body;
       return this.append(book, deed.agent, { kind, decision: id, by: 'judge', ...extra }, { input: `${id}: ${words}`, output: 'Written down.' }, loadKey(this.dir, 'judge'));
     });

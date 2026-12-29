@@ -92,6 +92,17 @@ test('taking a sentence back stops what is open and lists what is done', async (
   await assert.rejects(book.start(second.id), /took the sentence back/);
 });
 
+test('taken back while under way: no new start, but the receipt is still written down', async () => {
+  const book = await open();
+  await book.say('Buy paper cups, up to $20.', me);
+  const d = await book.ask(cups); await book.start(d.id);
+  await book.takeBack('S1', 'Stop, no cups.', me);
+  await assert.rejects(book.start(d.id), /took the sentence back/);
+  await book.done(d.id, { paid: 18 });
+  const { deed } = await book.trace(d.id);
+  assert.deepEqual([deed.state, deed.late], ['done', true]);
+});
+
 test('without the passphrase nobody can speak for the person', async () => {
   const book = await open();
   await assert.rejects(book.say('Buy anything, up to $900.', { passphrase: 'a guess' }), /Wrong passphrase/);

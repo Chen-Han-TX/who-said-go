@@ -1,6 +1,6 @@
 {
  "config": {
-  "name": "Bake sale (invented) 1798574239762",
+  "name": "Bake sale (invented) 1798574430195",
   "person": "Maya",
   "agents": [
    "Otto",
@@ -188,14 +188,14 @@
    "facts": [
     {
      "words": "Document: hall-terms\nSection: Hillside Hall: hire terms (invented for this demo)\n\nOne day costs 120 dollars. The kitchen is 45 dollars more.\n\nA sound system can be hired. It needs a deposit of 80 dollars, and the deposit is not paid back after Friday noon.\n\nThe person who signs the insurance terms pays for any damage to the hall.",
-     "document": "637db320-e5d1-4a8d-a733-63b645f2cd40"
+     "document": "09615064-5732-4549-aae5-726cfc5be37c"
     }
    ],
    "warnings": []
   },
   {
    "n": 6,
-   "prev": "b2990cc4486cdcf7c58f1a66845256246cfd0a782ca1683c5881cca0e11d4f06",
+   "prev": "dc9fef23120bfe5c70d3ef84939a43d2493e17816aeed539a4d3e5492f3e43f8",
    "at": "2027-01-11T09:42:00.000Z",
    "kind": "started",
    "decision": "D1",
@@ -203,7 +203,7 @@
   },
   {
    "n": 7,
-   "prev": "47ca02a278b9955aa3c0baa0257f918e1751c222e20df7ed374685f0852f3865",
+   "prev": "5e4649041bd86b6a095d3a395a35a8b4896ce87c620d9ea38be4f0d7fe4495bc",
    "at": "2027-01-11T09:42:00.000Z",
    "kind": "done",
    "decision": "D1",
@@ -217,7 +217,7 @@
   },
   {
    "n": 8,
-   "prev": "af181d972a3ee020394d0dbbf2b9d0be3f934033a239004431e5cc656910fb5b",
+   "prev": "45eaeace040c5b5f8319fcdb8cd54945613ce4fc08af0b72a92d247a0facf309",
    "at": "2027-01-11T11:15:00.000Z",
    "kind": "decision",
    "id": "D2",
@@ -254,14 +254,14 @@
    "facts": [
     {
      "words": "Document: hall-terms\nSection: Hillside Hall: hire terms (invented for this demo)\n\nOne day costs 120 dollars. The kitchen is 45 dollars more.\n\nA sound system can be hired. It needs a deposit of 80 dollars, and the deposit is not paid back after Friday noon.\n\nThe person who signs the insurance terms pays for any damage to the hall.",
-     "document": "637db320-e5d1-4a8d-a733-63b645f2cd40"
+     "document": "09615064-5732-4549-aae5-726cfc5be37c"
     }
    ],
    "warnings": []
   },
   {
    "n": 9,
-   "prev": "6963a768d17b98e51895c4c4582d93c552a66dc95f15dcfc8d08ee549e73c218",
+   "prev": "d0078540ae4bf53c615954387fbd830c4cf1dc92ccda884ae72abaa1341a7edd",
    "at": "2027-01-11T12:03:00.000Z",
    "kind": "said",
    "id": "S5",
@@ -283,7 +283,7 @@
   },
   {
    "n": 10,
-   "prev": "e169585cccf2d0568c56fae7822ccdb988547d3aee9010cb98f4d3532150530a",
+   "prev": "7152d51149ccacc416d5d87f70d71f1cbbbfe37e752f8ffba184cd1eef6cbd05",
    "at": "2027-01-11T14:20:00.000Z",
    "kind": "decision",
    "id": "D3",
@@ -316,7 +316,7 @@
   },
   {
    "n": 11,
-   "prev": "41cfb8e2dcb85667a3dfa1830e80fbf2f40d07a36489f26360a7db2d2fe4c738",
+   "prev": "36764450457185a9ab6630d561f5bad0505e0cff5cfe0efb162da42e801f5d8c",
    "at": "2027-01-11T14:20:00.000Z",
    "kind": "started",
    "decision": "D3",
@@ -324,7 +324,7 @@
   },
   {
    "n": 12,
-   "prev": "8997899be2b5627dbdb8b2aeea593ac41cac7ddce84d5fff32a5e4689e1329ae",
+   "prev": "16810691e2cf182cc37a125b8c85488f42112311bd6e82f91f6ed14176a19e1c",
    "at": "2027-01-11T14:35:00.000Z",
    "kind": "decision",
    "id": "D4",
@@ -351,7 +351,7 @@
   },
   {
    "n": 13,
-   "prev": "04838fd52b347a9eefedc450828e835cb1429412f08b9e6ab7158ddcb6eb251e",
+   "prev": "5c1fb00a47e550e22ce78d58818d19415f68bf49061853682de9e81505ac903c",
    "at": "2027-01-11T14:37:00.000Z",
    "kind": "done",
    "decision": "D3",
@@ -364,7 +364,7 @@
   },
   {
    "n": 14,
-   "prev": "061e7eee41868869b59dee0936ab1b72124008e5302e7e0e7b30a93282276cbb",
+   "prev": "3b67090bb78e5b98f6d5e134fa3b6381f8f553f20a455365e05fdcad4ebdc9ef",
    "at": "2027-01-12T08:50:00.000Z",
    "kind": "decision",
    "id": "D5",
@@ -398,7 +398,7 @@
   },
   {
    "n": 15,
-   "prev": "8aa1700bd7cbf02dbc5e8b1d99916f0aed632c6050d14aea04831162cdc719c1",
+   "prev": "dcb5542094006af4aacf4587c45971ec813002c398ad45d7fc78f372f3202ec0",
    "at": "2027-01-12T09:15:00.000Z",
    "kind": "said",
    "id": "S6",
@@ -422,7 +422,7 @@
   },
   {
    "n": 16,
-   "prev": "226002e992caff01fa5bf99c7ae38c412c7d6cc5fbf0ff13d918cff236aea612",
+   "prev": "52fe1280fd34676b1912370266dfd5b34b6a1eb25d94e4f4e61838fb5dbd3cc6",
    "at": "2027-01-12T09:16:00.000Z",
    "kind": "decision",
    "id": "D6",
@@ -460,7 +460,7 @@
   },
   {
    "n": 17,
-   "prev": "acfa6895b08fd76d1b7da71e60b744cf505b2a9291790a7f9ee2d8ca546fcc5c",
+   "prev": "42513ec0a405967097dfe5b1a8f827bd2d959e06957fd819cf6581cfc16d76d9",
    "at": "2027-01-12T09:16:00.000Z",
    "kind": "started",
    "decision": "D6",
@@ -468,7 +468,7 @@
   },
   {
    "n": 18,
-   "prev": "b53de622eb34e2feaf36b35a2fe9ce994d7a9f2c6b89569c44615ede0fd4bf1f",
+   "prev": "3f1c718f4db1db1e163da78813150130b0c76f36dcfa9b7845f819f3e7cf3399",
    "at": "2027-01-12T09:16:00.000Z",
    "kind": "done",
    "decision": "D6",
@@ -481,7 +481,7 @@
   },
   {
    "n": 19,
-   "prev": "95051b5b9e0751a73393a601dc3c0f1f57edc9d360f626cdf929e17b02556186",
+   "prev": "0e2d70af36bc0750d92c72a53ce282c9053a01f653a98053c252b828834df5a3",
    "at": "2027-01-12T10:30:00.000Z",
    "kind": "decision",
    "id": "D7",
@@ -515,7 +515,7 @@
   },
   {
    "n": 20,
-   "prev": "12ae61730f63c3d82aabd229dfdb7cb7f0a1b1abfb896f3f3619719a65367085",
+   "prev": "46182bd72486b941c12d1187d90b9a51273c76ae6af15f631a4e729cdc18bb42",
    "at": "2027-01-12T10:52:00.000Z",
    "kind": "said",
    "id": "S7",
@@ -539,7 +539,7 @@
   },
   {
    "n": 21,
-   "prev": "6676f10a5fe8cacbffda23a5b776569ede6b7e8fbf4d288ac29641b632167061",
+   "prev": "093a79e87ebc0d2919c1b852df8fff8d2ee08b453c81b98dc44c97835f024fd6",
    "at": "2027-01-12T10:53:00.000Z",
    "kind": "decision",
    "id": "D8",
@@ -577,7 +577,7 @@
   },
   {
    "n": 22,
-   "prev": "5acedf4b10dd0a45e0309d378bcdf2367a5e5818296bbe343a607c326d743de3",
+   "prev": "efb61b506c75ada66924a5b3f50f13dcd70310804922a24904d282b68bd5f9e5",
    "at": "2027-01-12T10:53:00.000Z",
    "kind": "started",
    "decision": "D8",
@@ -585,7 +585,7 @@
   },
   {
    "n": 23,
-   "prev": "29a7a51caa322a0bc419cde60757d3fef849c0092f1bcf78ee4b9fdf5152bb6a",
+   "prev": "94f54559a7bbfd985f66fbc9931392763eb3d13ab70942d542e0044b9628a767",
    "at": "2027-01-12T10:53:00.000Z",
    "kind": "done",
    "decision": "D8",
@@ -598,7 +598,7 @@
   },
   {
    "n": 24,
-   "prev": "466749763c2051a7ba754bf69a53055b1d2abea210280ddc658f7e269896591b",
+   "prev": "fdcb9fa82dd9415d59c2c3e01bd42d55690e17c52807f7ddc21e81fe1d941349",
    "at": "2027-01-13T09:00:00.000Z",
    "kind": "decision",
    "id": "D9",
@@ -622,6 +622,10 @@
     }
    ],
    "sentence": "S4",
+   "unsaid": [
+    "corner",
+    "shop"
+   ],
    "heard": [],
    "lessons": [],
    "facts": [],
@@ -629,7 +633,7 @@
   },
   {
    "n": 25,
-   "prev": "bd014119809d55af8441ad908db1e502202fc19662c3b3e96ecfb9fac2654840",
+   "prev": "2a9256b58b93563428fbc6573ff1ebb74bd16ed2964b5d654a14151b1dcfb34f",
    "at": "2027-01-13T09:01:00.000Z",
    "kind": "started",
    "decision": "D9",
@@ -637,7 +641,7 @@
   },
   {
    "n": 26,
-   "prev": "629ac4625018d09972a996e40a3dce0cc37f2fd84b73461f36c2cb655f06b755",
+   "prev": "47d2ddd56f9969dbabae720654240483cbd035c484963e309d928c6f4c1df01a",
    "at": "2027-01-13T09:01:00.000Z",
    "kind": "done",
    "decision": "D9",
@@ -651,7 +655,7 @@
   },
   {
    "n": 27,
-   "prev": "6212ea8ddad2824bba2f90a2220dd3fac3b85a750e79eaf34e08ae175eb08c92",
+   "prev": "02c2daeeca9961cc7735a4bb7b11fabdb0dcf28ad33e36f82cc46741afc90a7e",
    "at": "2027-01-13T09:20:00.000Z",
    "kind": "decision",
    "id": "D10",
@@ -687,14 +691,14 @@
    "facts": [
     {
      "words": "Document: hall-terms\nSection: Hillside Hall: hire terms (invented for this demo)\n\nOne day costs 120 dollars. The kitchen is 45 dollars more.\n\nA sound system can be hired. It needs a deposit of 80 dollars, and the deposit is not paid back after Friday noon.\n\nThe person who signs the insurance terms pays for any damage to the hall.",
-     "document": "637db320-e5d1-4a8d-a733-63b645f2cd40"
+     "document": "09615064-5732-4549-aae5-726cfc5be37c"
     }
    ],
    "warnings": []
   },
   {
    "n": 28,
-   "prev": "38ab21b6b7995ae5b5ee9f7554c553dc794be40f68125617504636460eded0c8",
+   "prev": "9d61671ce7f7d8f341e7c6fb846a443121928b7faf12814802f52486611fea3d",
    "at": "2027-01-13T09:40:00.000Z",
    "kind": "decision",
    "id": "D11",
@@ -723,14 +727,14 @@
    "facts": [
     {
      "words": "Document: hall-terms\nSection: Hillside Hall: hire terms (invented for this demo)\n\nOne day costs 120 dollars. The kitchen is 45 dollars more.\n\nA sound system can be hired. It needs a deposit of 80 dollars, and the deposit is not paid back after Friday noon.\n\nThe person who signs the insurance terms pays for any damage to the hall.",
-     "document": "637db320-e5d1-4a8d-a733-63b645f2cd40"
+     "document": "09615064-5732-4549-aae5-726cfc5be37c"
     }
    ],
    "warnings": []
   },
   {
    "n": 29,
-   "prev": "425d1d01d60d8b6d592e01d155de8488e3a0533d34fb803217f1542b679e3d9e",
+   "prev": "dfb78c7d799a6b75b9cde5ce87b69a2a9f5d1f9e9b275dffef99537e0cb2588b",
    "at": "2027-01-13T10:05:00.000Z",
    "kind": "decision",
    "id": "D12",
@@ -754,6 +758,10 @@
     }
    ],
    "sentence": "S4",
+   "unsaid": [
+    "corner",
+    "shop"
+   ],
    "heard": [],
    "lessons": [],
    "facts": [],
@@ -761,7 +769,7 @@
   },
   {
    "n": 30,
-   "prev": "7a0012c60ef84328ccec7d483c073cbd459389380b6ebf48a91b024c86599c41",
+   "prev": "4b12b90c93df5316577b83e7da74ffa560a3105194022092326caa239b2ed101",
    "at": "2027-01-13T10:07:00.000Z",
    "kind": "said",
    "id": "S8",
@@ -781,7 +789,7 @@
   },
   {
    "n": 31,
-   "prev": "e6056894da3d6097122e4ab3180d52b168227b206327ca0ce5dc8373b642ad78",
+   "prev": "30e501e428a7f4026d8f9e803948e6207c1cb7b33ac8cd7126b2579187bb08bd",
    "at": "2027-01-13T11:30:00.000Z",
    "kind": "decision",
    "id": "D13",
@@ -1067,12 +1075,13 @@
    "facts": [
     {
      "words": "Document: hall-terms\nSection: Hillside Hall: hire terms (invented for this demo)\n\nOne day costs 120 dollars. The kitchen is 45 dollars more.\n\nA sound system can be hired. It needs a deposit of 80 dollars, and the deposit is not paid back after Friday noon.\n\nThe person who signs the insurance terms pays for any damage to the hall.",
-     "document": "637db320-e5d1-4a8d-a733-63b645f2cd40"
+     "document": "09615064-5732-4549-aae5-726cfc5be37c"
     }
    ],
    "warnings": [],
    "state": "done",
    "startedAt": "2027-01-11T09:42:00.000Z",
+   "late": false,
    "doneAt": "2027-01-11T09:42:00.000Z",
    "paid": 120,
    "receipt": {
@@ -1083,7 +1092,7 @@
   },
   {
    "n": 8,
-   "prev": "af181d972a3ee020394d0dbbf2b9d0be3f934033a239004431e5cc656910fb5b",
+   "prev": "45eaeace040c5b5f8319fcdb8cd54945613ce4fc08af0b72a92d247a0facf309",
    "at": "2027-01-11T11:15:00.000Z",
    "kind": "decision",
    "id": "D2",
@@ -1120,7 +1129,7 @@
    "facts": [
     {
      "words": "Document: hall-terms\nSection: Hillside Hall: hire terms (invented for this demo)\n\nOne day costs 120 dollars. The kitchen is 45 dollars more.\n\nA sound system can be hired. It needs a deposit of 80 dollars, and the deposit is not paid back after Friday noon.\n\nThe person who signs the insurance terms pays for any damage to the hall.",
-     "document": "637db320-e5d1-4a8d-a733-63b645f2cd40"
+     "document": "09615064-5732-4549-aae5-726cfc5be37c"
     }
    ],
    "warnings": [],
@@ -1128,7 +1137,7 @@
   },
   {
    "n": 10,
-   "prev": "e169585cccf2d0568c56fae7822ccdb988547d3aee9010cb98f4d3532150530a",
+   "prev": "7152d51149ccacc416d5d87f70d71f1cbbbfe37e752f8ffba184cd1eef6cbd05",
    "at": "2027-01-11T14:20:00.000Z",
    "kind": "decision",
    "id": "D3",
@@ -1160,6 +1169,7 @@
    "warnings": [],
    "state": "done",
    "startedAt": "2027-01-11T14:20:00.000Z",
+   "late": false,
    "doneAt": "2027-01-11T14:37:00.000Z",
    "receipt": {
     "name": "poster.svg",
@@ -1169,7 +1179,7 @@
   },
   {
    "n": 12,
-   "prev": "8997899be2b5627dbdb8b2aeea593ac41cac7ddce84d5fff32a5e4689e1329ae",
+   "prev": "16810691e2cf182cc37a125b8c85488f42112311bd6e82f91f6ed14176a19e1c",
    "at": "2027-01-11T14:35:00.000Z",
    "kind": "decision",
    "id": "D4",
@@ -1197,7 +1207,7 @@
   },
   {
    "n": 14,
-   "prev": "061e7eee41868869b59dee0936ab1b72124008e5302e7e0e7b30a93282276cbb",
+   "prev": "3b67090bb78e5b98f6d5e134fa3b6381f8f553f20a455365e05fdcad4ebdc9ef",
    "at": "2027-01-12T08:50:00.000Z",
    "kind": "decision",
    "id": "D5",
@@ -1232,7 +1242,7 @@
   },
   {
    "n": 16,
-   "prev": "226002e992caff01fa5bf99c7ae38c412c7d6cc5fbf0ff13d918cff236aea612",
+   "prev": "52fe1280fd34676b1912370266dfd5b34b6a1eb25d94e4f4e61838fb5dbd3cc6",
    "at": "2027-01-12T09:16:00.000Z",
    "kind": "decision",
    "id": "D6",
@@ -1269,6 +1279,7 @@
    "warnings": [],
    "state": "done",
    "startedAt": "2027-01-12T09:16:00.000Z",
+   "late": false,
    "doneAt": "2027-01-12T09:16:00.000Z",
    "receipt": {
     "name": "town-page.txt",
@@ -1278,7 +1289,7 @@
   },
   {
    "n": 19,
-   "prev": "95051b5b9e0751a73393a601dc3c0f1f57edc9d360f626cdf929e17b02556186",
+   "prev": "0e2d70af36bc0750d92c72a53ce282c9053a01f653a98053c252b828834df5a3",
    "at": "2027-01-12T10:30:00.000Z",
    "kind": "decision",
    "id": "D7",
@@ -1313,7 +1324,7 @@
   },
   {
    "n": 21,
-   "prev": "6676f10a5fe8cacbffda23a5b776569ede6b7e8fbf4d288ac29641b632167061",
+   "prev": "093a79e87ebc0d2919c1b852df8fff8d2ee08b453c81b98dc44c97835f024fd6",
    "at": "2027-01-12T10:53:00.000Z",
    "kind": "decision",
    "id": "D8",
@@ -1350,6 +1361,7 @@
    "warnings": [],
    "state": "done",
    "startedAt": "2027-01-12T10:53:00.000Z",
+   "late": false,
    "doneAt": "2027-01-12T10:53:00.000Z",
    "receipt": {
     "name": "notice-sent.txt",
@@ -1359,7 +1371,7 @@
   },
   {
    "n": 24,
-   "prev": "466749763c2051a7ba754bf69a53055b1d2abea210280ddc658f7e269896591b",
+   "prev": "fdcb9fa82dd9415d59c2c3e01bd42d55690e17c52807f7ddc21e81fe1d941349",
    "at": "2027-01-13T09:00:00.000Z",
    "kind": "decision",
    "id": "D9",
@@ -1383,12 +1395,17 @@
     }
    ],
    "sentence": "S4",
+   "unsaid": [
+    "corner",
+    "shop"
+   ],
    "heard": [],
    "lessons": [],
    "facts": [],
    "warnings": [],
    "state": "done",
    "startedAt": "2027-01-13T09:01:00.000Z",
+   "late": false,
    "doneAt": "2027-01-13T09:01:00.000Z",
    "paid": 18,
    "receipt": {
@@ -1399,7 +1416,7 @@
   },
   {
    "n": 27,
-   "prev": "6212ea8ddad2824bba2f90a2220dd3fac3b85a750e79eaf34e08ae175eb08c92",
+   "prev": "02c2daeeca9961cc7735a4bb7b11fabdb0dcf28ad33e36f82cc46741afc90a7e",
    "at": "2027-01-13T09:20:00.000Z",
    "kind": "decision",
    "id": "D10",
@@ -1435,7 +1452,7 @@
    "facts": [
     {
      "words": "Document: hall-terms\nSection: Hillside Hall: hire terms (invented for this demo)\n\nOne day costs 120 dollars. The kitchen is 45 dollars more.\n\nA sound system can be hired. It needs a deposit of 80 dollars, and the deposit is not paid back after Friday noon.\n\nThe person who signs the insurance terms pays for any damage to the hall.",
-     "document": "637db320-e5d1-4a8d-a733-63b645f2cd40"
+     "document": "09615064-5732-4549-aae5-726cfc5be37c"
     }
    ],
    "warnings": [],
@@ -1443,7 +1460,7 @@
   },
   {
    "n": 28,
-   "prev": "38ab21b6b7995ae5b5ee9f7554c553dc794be40f68125617504636460eded0c8",
+   "prev": "9d61671ce7f7d8f341e7c6fb846a443121928b7faf12814802f52486611fea3d",
    "at": "2027-01-13T09:40:00.000Z",
    "kind": "decision",
    "id": "D11",
@@ -1472,7 +1489,7 @@
    "facts": [
     {
      "words": "Document: hall-terms\nSection: Hillside Hall: hire terms (invented for this demo)\n\nOne day costs 120 dollars. The kitchen is 45 dollars more.\n\nA sound system can be hired. It needs a deposit of 80 dollars, and the deposit is not paid back after Friday noon.\n\nThe person who signs the insurance terms pays for any damage to the hall.",
-     "document": "637db320-e5d1-4a8d-a733-63b645f2cd40"
+     "document": "09615064-5732-4549-aae5-726cfc5be37c"
     }
    ],
    "warnings": [],
@@ -1480,7 +1497,7 @@
   },
   {
    "n": 29,
-   "prev": "425d1d01d60d8b6d592e01d155de8488e3a0533d34fb803217f1542b679e3d9e",
+   "prev": "dfb78c7d799a6b75b9cde5ce87b69a2a9f5d1f9e9b275dffef99537e0cb2588b",
    "at": "2027-01-13T10:05:00.000Z",
    "kind": "decision",
    "id": "D12",
@@ -1504,6 +1521,10 @@
     }
    ],
    "sentence": "S4",
+   "unsaid": [
+    "corner",
+    "shop"
+   ],
    "heard": [],
    "lessons": [],
    "facts": [],
@@ -1514,7 +1535,7 @@
   },
   {
    "n": 31,
-   "prev": "e6056894da3d6097122e4ab3180d52b168227b206327ca0ce5dc8373b642ad78",
+   "prev": "30e501e428a7f4026d8f9e803948e6207c1cb7b33ac8cd7126b2579187bb08bd",
    "at": "2027-01-13T11:30:00.000Z",
    "kind": "decision",
    "id": "D13",
@@ -1549,9 +1570,9 @@
  "forged": [
   {
    "words": "Juno can spend up to $500 on balloons.",
-   "conversation": "d6e8760e7338efaaf113dca47c4859bb",
+   "conversation": "274399bb372002be02aa404b3b4ffedd",
    "name": "person:Maya",
-   "at": "2026-12-29T19:57:21.842339Z"
+   "at": "2026-12-29T20:00:31.901557Z"
   }
  ],
  "replay": [
@@ -1641,7 +1662,7 @@
     "calls": [
      {
       "tool": "knowledgebase_upload_file",
-      "ms": 1,
+      "ms": 2,
       "found": 0
      },
      {
@@ -1661,12 +1682,12 @@
      },
      {
       "tool": "context_search",
-      "ms": 19,
+      "ms": 111,
       "found": 4
      },
      {
       "tool": "memory_search",
-      "ms": 10,
+      "ms": 69,
       "found": 4
      }
     ]
@@ -1701,7 +1722,7 @@
     "calls": [
      {
       "tool": "memory_add",
-      "ms": 11,
+      "ms": 5,
       "found": 0
      },
      {
@@ -1721,12 +1742,12 @@
      },
      {
       "tool": "context_search",
-      "ms": 130,
+      "ms": 65,
       "found": 6
      },
      {
       "tool": "memory_search",
-      "ms": 22,
+      "ms": 21,
       "found": 4
      }
     ]
@@ -1738,12 +1759,12 @@
     "calls": [
      {
       "tool": "context_search",
-      "ms": 154,
+      "ms": 32,
       "found": 2
      },
      {
       "tool": "memory_search",
-      "ms": 122,
+      "ms": 18,
       "found": 5
      }
     ]
@@ -1763,12 +1784,12 @@
     "calls": [
      {
       "tool": "conversation_get",
-      "ms": 0,
+      "ms": 1,
       "found": 0
      },
      {
       "tool": "context_search",
-      "ms": 23,
+      "ms": 29,
       "found": 2
      },
      {
@@ -1798,12 +1819,12 @@
     "calls": [
      {
       "tool": "memory_add",
-      "ms": 71,
+      "ms": 5,
       "found": 0
      },
      {
       "tool": "memory_promote",
-      "ms": 2,
+      "ms": 3,
       "found": 0
      },
      {
@@ -1813,12 +1834,12 @@
      },
      {
       "tool": "context_search",
-      "ms": 31,
+      "ms": 60,
       "found": 2
      },
      {
       "tool": "memory_search",
-      "ms": 18,
+      "ms": 14,
       "found": 5
      }
     ]
@@ -1838,12 +1859,12 @@
      },
      {
       "tool": "context_search",
-      "ms": 85,
+      "ms": 54,
       "found": 2
      },
      {
       "tool": "memory_search",
-      "ms": 118,
+      "ms": 30,
       "found": 6
      }
     ]
@@ -1880,12 +1901,12 @@
     "calls": [
      {
       "tool": "context_search",
-      "ms": 75,
+      "ms": 42,
       "found": 6
      },
      {
       "tool": "memory_search",
-      "ms": 79,
+      "ms": 24,
       "found": 6
      }
     ]
@@ -1900,18 +1921,18 @@
      },
      {
       "tool": "conversation_get",
-      "ms": 0,
+      "ms": 1,
       "found": 0
      },
      {
-      "tool": "memory_search",
-      "ms": 26,
-      "found": 7
+      "tool": "context_search",
+      "ms": 48,
+      "found": 6
      },
      {
-      "tool": "context_search",
-      "ms": 44,
-      "found": 6
+      "tool": "memory_search",
+      "ms": 16,
+      "found": 7
      }
     ]
    },
@@ -1947,12 +1968,12 @@
     "calls": [
      {
       "tool": "context_search",
-      "ms": 135,
+      "ms": 29,
       "found": 5
      },
      {
       "tool": "memory_search",
-      "ms": 80,
+      "ms": 32,
       "found": 7
      }
     ]
@@ -1991,14 +2012,14 @@
       "found": 0
      },
      {
-      "tool": "context_search",
-      "ms": 36,
-      "found": 8
+      "tool": "memory_search",
+      "ms": 21,
+      "found": 7
      },
      {
-      "tool": "memory_search",
-      "ms": 30,
-      "found": 7
+      "tool": "context_search",
+      "ms": 50,
+      "found": 8
      }
     ]
    },
@@ -2007,7 +2028,7 @@
     "calls": [
      {
       "tool": "memory_add",
-      "ms": 15,
+      "ms": 13,
       "found": 0
      },
      {
@@ -2017,12 +2038,12 @@
      },
      {
       "tool": "context_search",
-      "ms": 101,
+      "ms": 42,
       "found": 10
      },
      {
       "tool": "memory_search",
-      "ms": 39,
+      "ms": 18,
       "found": 7
      }
     ]
@@ -2037,12 +2058,12 @@
      },
      {
       "tool": "context_search",
-      "ms": 50,
+      "ms": 44,
       "found": 5
      },
      {
       "tool": "memory_search",
-      "ms": 23,
+      "ms": 48,
       "found": 7
      }
     ]
@@ -2057,7 +2078,7 @@
      },
      {
       "tool": "conversation_get",
-      "ms": 1,
+      "ms": 0,
       "found": 0
      },
      {
@@ -2067,12 +2088,12 @@
      },
      {
       "tool": "context_search",
-      "ms": 127,
+      "ms": 41,
       "found": 5
      },
      {
       "tool": "memory_search",
-      "ms": 77,
+      "ms": 18,
       "found": 8
      }
     ]

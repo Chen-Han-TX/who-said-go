@@ -47,7 +47,7 @@ export function build(entries, damage = null) {
       const d = deed(e.decision);
       if (e.kind === 'started') { d.state = 'started'; d.startedAt = e.at; }
       if (e.kind === 'failed') { d.state = 'failed'; d.failure = e.why; }
-      if (e.kind === 'done') { d.state = 'done'; d.doneAt = e.at; d.paid = e.paid; d.receipt = e.receipt; d.mismatch = e.mismatch; }
+      if (e.kind === 'done') { d.late = d.state === 'stopped'; d.state = 'done'; d.doneAt = e.at; d.paid = e.paid; d.receipt = e.receipt; d.mismatch = e.mismatch; }
     }
   }
   return record;

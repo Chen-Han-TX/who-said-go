@@ -39,6 +39,20 @@ test('days are counted from the day it was said', () => {
   assert.equal(parseDay('the 2nd', NOW), '2027-02-02');
   assert.equal(parseDay('3 january', NOW), '2028-01-03');
 });
+test('", not the price list" and "except photos" are bans', () => {
+  assert.deepEqual(effects('You can post the poster, not the price list.'), ['allow', 'deny']);
+  assert.deepEqual(effects('You can post anything on the fair page except photos.'), ['allow', 'deny']);
+  assert.equal(r('Buy paper cups, not more than $20.')[0].limit, 20);
+});
+test('two amounts or two actions in one sentence are not mixed up', () => {
+  assert.deepEqual(effects('You can spend $100 on the hall and $20 on cups.'), ['unclear']);
+  assert.deepEqual(effects('You can delete drafts and post photos.'), ['unclear']);
+  assert.deepEqual(r('Book and pay for the hall, up to $150.')[0].acts, ['book', 'pay']);
+});
+test('"don\'t forget to" is not a ban', () => assert.deepEqual(effects("Don't forget to buy paper cups, up to $20."), ['allow']));
+test('a ban can be for one agent', () => {
+  assert.equal(r("Don't let Otto pay for anything.")[0].agent, 'Otto');
+});
 test('a model can make a reading narrower but never wider', () => {
   const [plain] = r('Buy paper cups, up to $40.');
   const wide = tighten(plain, { effect: 'allow', acts: ['pay', 'send', 'delete'], limit: 4000, needs: [] });

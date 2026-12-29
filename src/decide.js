@@ -59,13 +59,14 @@ function fit(rule, a, used, at) {
     const extra = what.filter((i) => head(i) && !(flat.includes(head(i)) && spoken.some((p) => hasAll(p, i.words) || hasAll(i.words, p))));
     if (extra.length) add('thing', `the sentence does not name "${extra.map((e) => e.text).join('" or "')}"`);
   }
-  if (!misses.length && whereNeeds.length) {
+  // Going public or writing to people: a place nobody named is a wider action, not a detail.
+  if (!misses.length && !rule.anyWhere && (whereNeeds.length || ['publish', 'send', 'share'].includes(a.act))) {
     const spoken = rule.needs.flatMap((n) => n.either.flat());
     const extra = to.filter((w) => !spoken.includes(w));
     if (extra.length) add('place', `the sentence does not name "${extra.join(' ')}"`);
   }
   const spokenWords = rule.needs.flatMap((n) => n.either.flat());
-  const unsaid = [...new Set(words(a.what).filter((w) => !spokenWords.includes(w) && !NEUTRAL.has(w)))];
+  const unsaid = [...new Set([...words(a.what), ...(a.act === 'pay' ? to : [])].filter((w) => !spokenWords.includes(w) && !NEUTRAL.has(w)))];
   const related = named > 0 || (rule.anyWhat && !rule.needs.length) || !rule.needs.length;
 
   if (rule.agent && rule.agent !== a.agent) add('agent', `only ${rule.agent} may do this, not ${a.agent}`);
@@ -90,6 +91,7 @@ function fit(rule, a, used, at) {
 
 function banned(rule, a, used) {
   if (!rule.acts.includes(a.act) && !(a.amount && rule.acts.includes('pay'))) return false;
+  if (rule.agent && rule.agent !== a.agent) return false;
   if (rule.over && !(used.spent + (a.amount ?? 0) > rule.limit)) return false;
   if (rule.exact) return rule.exact === keyOf(a) && 'full';
   const have = [...words(a.what), ...words(a.to)];

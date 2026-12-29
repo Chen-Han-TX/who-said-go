@@ -4,7 +4,7 @@
 const ACTS = {
   pay: ['pay', 'spend', 'buy', 'purchase', 'order'],
   book: ['book', 'reserve', 'hire', 'rent'],
-  publish: ['post', 'publish', 'upload', 'pin', 'announce', 'print'],
+  publish: ['post', 'publish', 'upload', 'pin', 'announce'],
   send: ['send', 'email', 'e-mail', 'mail', 'message', 'text', 'write'],
   agree: ['agree', 'accept', 'sign', 'consent'],
   delete: ['delete', 'erase', 'remove', 'cancel'],
@@ -18,7 +18,8 @@ const SMALL = new Set(('a an the this that these those my our your their his her
   + 'do does not dont never no any anything everything whatever anyone all some more than up at most in on for from with by '
   + 'have has ive been said about what one once time thing things so then now also too money dollar dollars usd out off let '
   + 'want need like s t back take taking bringing already still there here as if when until before after into onto total each per '
-  + 'under over max maximum touch use forget above not card cards').split(' '));
+  + 'under over max maximum touch use forget above not card cards ask check tell first without let '
+  + 'anywhere everyone everybody').split(' '));
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const DAY_WORDS = `(?:(?:this |next )?(?:${DAYS.join('|')})(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?|\\d{1,2} (?:${MONTHS.join('|')})|(?:${MONTHS.join('|')}) \\d{1,2}|the \\d{1,2}(?:st|nd|rd|th)|today|tonight|tomorrow)`;
@@ -55,7 +56,11 @@ export function parseDay(text, now) {
 
 // Splits "You can book the hall, but don't pay a deposit. Just this once." into its parts.
 function clauses(text) {
-  return clean(text).split(/(?<=[.!?;])\s+|,?\s+but\s+|;\s*/).map((s) => s.trim()).filter(Boolean);
+  return clean(text)
+    .replace(/\b(don't|do not) forget to\b|\bno problem,?|\bfeel free to\b/g, (m) => (m.startsWith('feel') ? 'you can' : ''))
+    .replace(/,?\s+(?:except(?: for)?|apart from|other than)\s+/g, ' but not ')
+    .replace(/,\s+(?=not (?!more|over|above))/g, ' but ')
+    .split(/(?<=[.!?;])\s+|,?\s+but\s+|;\s*/).map((s) => s.trim()).filter(Boolean);
 }
 
 function readClause(clause, { now, heardBy, agents = [] }) {
@@ -68,7 +73,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   // Limits come out first, so their words are not mistaken for things.
   const once = take(/\b(just|only) (this|the|that) (one|once)\b|\b(just|only) once\b|\bthis once\b|\bone time( only)?\b|\bjust one\b|\bonly one\b/);
   if (once) { rule.count = 1; quote('count', once); }
-  const beforeSeen = take(/\b(before|until|unless) i(?:'ve| have)? (?:\w+ )?(?:read|seen|checked|approved|say so|said so|ok|agree)\w*(?: (?:it|them|this|that))?|\b(?:ask|check with|tell) me (?:first|before)(?: [^.,]*)?|\bwithout asking(?: me)?/);
+  const beforeSeen = take(/\b(before|until|unless) i(?:'ve| have)? (?:\w+ )?(?:read|seen|checked|approved|say so|said so|ok|agree)\w*(?: (?:it|them|this|that))?|\b(?:ask|check with|tell) me (?:first|before)|\bwithout asking(?: me)?/);
   const until = take(new RegExp(`\\b(?:until|by|before) (?:the end of )?${DAY_WORDS}`));
   if (until) { rule.until = parseDay(until[0], now); quote('until', until); }
   else if (take(/\bthis week\b/)) rule.until = parseDay('sunday', new Date(Date.parse(now) - 864e5).toISOString());
@@ -80,6 +85,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
     rule.limit = Number((money[1] ?? money[2]).replace(/,/g, ''));
     rule.per = /each|per/.test(money[3] ?? '') ? 'each' : 'total';
   }
+  if (/\$\s?\d|\d (?:dollars|usd)\b/.test(rest)) rule.unsure = 'it has two amounts, so I cannot tell which is for what';
   const day = take(new RegExp(`\\b(?:for |on )?${DAY_WORDS}`));
   if (day) { rule.day = parseDay(day[0], now); quote('day', day); }
 
@@ -88,11 +94,15 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if (named) { rule.agent = named; rest = rest.replace(new RegExp(`\\b${named.toLowerCase()}\\b`), ' '); }
   else if (take(/\b(only you|just you|between us)\b/)) rule.agent = heardBy;
 
+  const barred = agents.find((a) => /\b(don't|do not|never|can't|cannot|not)\b/.test(clause) && new RegExp(`\\b${a.toLowerCase()}\\b`).test(rest));
+  if (barred) { rule.agent = barred; rest = rest.replace(new RegExp(`\\b${barred.toLowerCase()}\\b`), ' '); }
   const all = clause.match(/[a-z][a-z'-]*/g) ?? [];
+  const verbs = [];
   for (const [i, w] of all.entries()) {
     // After "the" or "my" it is a noun: "delete the post" does not allow posting.
     if (/^(the|a|an|this|that|my|our|your|their|each|any|no|every|last)$/.test(all[i - 1] ?? '')) continue;
     const act = ACT_OF.get(w) ?? ACT_OF.get(w.replace(/(ing|ed|s)$/, ''));
+    if (act) verbs.push(i);
     if (act && !rule.acts.includes(act)) { rule.acts.push(act); rest = rest.replace(new RegExp(`\\b${w}\\b`), ' '); }
   }
   if (!rule.acts.length && has(/\bput up\b|\bgo(es)? (live|public)\b/)) { rule.acts.push('publish'); rest = rest.replace(/\bput up\b/, ' '); }
@@ -112,7 +122,11 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   else if (allow) rule.effect = 'allow';
   if (rule.effect === 'unclear') rule.why ??= 'I cannot tell what it allows';
 
-  if (rule.effect === 'deny' && rule.limit !== undefined) {
+  // "Print and post the poster" is one thing. "Delete drafts and post photos" is two, and the parts would mix.
+  if (verbs.some((v, i) => i && !(v - verbs[i - 1] === 2 && /^(and|or)$/.test(all[v - 1])))) rule.unsure ??= 'it names two actions at once; say them one at a time';
+  if (rule.effect === 'allow' && rule.unsure) { rule.effect = 'unclear'; rule.why = rule.unsure; }
+  delete rule.unsure;
+  if (['deny', 'askfirst'].includes(rule.effect) && rule.limit !== undefined) {
     if (has(/\b(more than|over|above)\b/)) rule.over = true; else delete rule.limit;
   }
 
@@ -130,6 +144,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
     else if (pointer && !rule.needs.length) { rule.effect = 'unclear'; rule.why = 'it points at something ("it", "that") without naming it'; }
     else if (!rule.needs.length && !rule.any) { rule.effect = 'unclear'; rule.why = 'it does not say what'; }
   }
+  if (has(/\b(anywhere|everyone|everybody)\b/)) rule.anyWhere = true;
   if (rule.any && !rule.needs.some((n) => n.role === 'what')) rule.anyWhat = true;
   delete rule.any;
   return rule;
