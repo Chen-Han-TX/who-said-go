@@ -23,14 +23,14 @@ export function verifyTurns(turns, people, head) {
   const entries = []; let prev = '';
   const last = head?.n ?? 0;
   for (const [n, found] of [...good].sort(([a], [b]) => a - b)) {
-    if (n !== entries.length + 1) damage ??= `Entry ${entries.length + 1} of ${last} is missing from Meko.`;
+    if (n !== entries.length + 1) damage ??= `Entry ${entries.length + 1} of ${last} is missing from this copy.`;
     if (found.entry.prev !== prev) damage ??= `Entry ${n} does not follow entry ${n - 1}.`;
     prev = found.hash;
     entries.push(found.entry);
   }
-  if (entries.length < last) damage ??= `Entry ${entries.length + 1} of ${last} is missing from Meko.`;
+  if (entries.length < last) damage ??= `Entry ${entries.length + 1} of ${last} is missing from this copy.`;
   if (entries.length !== last || prev !== head?.hash) damage ??= 'The last entry does not match the saved reference.';
-  if (invalidSeal) damage ??= 'An entry has an invalid seal or does not match the words shown.';
+  if (invalidSeal) damage = 'An entry could not be verified. Check the keys, seals and words shown.';
   return { entries, forged, damage, tip: { n: last, hash: prev } };
 }
 

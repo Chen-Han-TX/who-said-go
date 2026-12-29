@@ -26,7 +26,7 @@ for (const [kind, folder] of Object.entries(files)) {
     turn.text = turn.text.replace('up to $150', 'up to $950'); turn.shown = turn.shown.replace('$150', '$950');
     const h = fromSaved(saved);
     assert.ok(h.damage);
-    assert.match(page(h), /is missing from Meko/);
+    assert.match(page(h), /could not be verified/);
   });
 
   test(`${kind}: every action has a place on the page, and the page says what it is`, () => {
@@ -116,4 +116,10 @@ test('a foreign seal cannot hide among valid entries', () => {
   const turn = saved.turns.find((t) => t.seal);
   saved.turns.push({ ...turn, seal: 'unknown' });
   assert.ok(fromSaved(saved).damage);
+});
+
+test('a bad key is not proof that Meko lost an entry', () => {
+  const saved = load('');
+  saved.keys.judge = 'unknown';
+  assert.match(fromSaved(saved).damage, /key|seal/);
 });

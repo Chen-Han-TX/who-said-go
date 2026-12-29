@@ -253,7 +253,7 @@ ${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprise
     const held = h.deeds.filter((d) => d.sentence === s.id && d.verdict !== 'go').length;
     return `<li><a href="#${s.id}"><span class="time">${when(s.at)}</span><span class="voice${s.takenBack ? ' gone' : ''}">${esc(s.words)}</span><span class="count">${s.takenBack ? 'Taken back' : s.takesBack ? `Takes back ${s.takesBack.join(', ')}` : s.answers ? `Answer to ${s.answers}` : n ? count(n, 'action') : held ? `Held back ${count(held, 'action')}` : 'No action yet'}</span></a></li>`;
   }).join('')}</ol></section>
-${others.length || h.forged.length ? `<section class="wide"><h2>Said by others. Not counted.</h2><div class="others">${others.map((x) => `<div class="other"><p>“${esc(x.words)}”</p><p class="faint">From ${esc(x.from)}. See <a href="#${x.id}">${x.id}</a>.</p></div>`).join('')}${h.forged.map((f) => `<div class="other"><p>“${esc(f.words)}”</p><p class="faint">Written under ${esc(person)}'s name by a program. ${esc(person)}'s seal is missing.</p></div>`).join('')}</div></section>` : ''}
+${others.length || h.forged.length ? `<section class="wide"><h2>Said by others. Not counted.</h2><div class="others">${others.map((x) => `<div class="other"><p>“${esc(x.words)}”</p><p class="faint">From ${esc(x.from)}. See <a href="#${x.id}">${x.id}</a>.</p></div>`).join('')}${h.forged.map((f) => `<div class="other"><p>“${esc(f.words)}”</p><p class="faint">This message could not be verified.</p></div>`).join('')}</div></section>` : ''}
 ${outsideSection(h)}
 ${sessionSection(h)}
 <section class="wide check"><h2>Can you trust this page?</h2><ul>

@@ -120,7 +120,7 @@ const commands = {
     const h = await history();
     const wrong = h.replay.filter((r) => !r.same);
     console.log(h.damage ? `Damage: ${h.damage}` : `${h.entries.length} entries match the supplied keys and last entry. Their source and completeness are unverified.`);
-    for (const f of h.forged) console.log(`Not from ${h.config.person}, written under the name "${f.name}": "${f.words}"`);
+    for (const f of h.forged) console.log(`Unverified message under the name "${f.name}": "${f.words}"`);
     console.log(wrong.length ? `Different now: ${wrong.map((r) => r.id).join(', ')}` : `${h.replay.length} decisions run again: verdict, rule and sentence match using saved rules.`);
     const outside = compare(h);
     if (outside) console.log(outside.allFit ? 'The supplied outside records match the receipts.' : 'The outside records do not match the receipts.');
