@@ -2,26 +2,42 @@
 
 You tell your AI agents a few things. They do many things. Later you ask: **who said they could do that?**
 
-Who Said Go makes every agent ask first: *which sentence allows this?* It answers go, no, or one question for you. Every action leads back to your exact words, and words that are not yours never count.
+Who Said Go makes every agent ask first: *which sentence allows this?* It answers go, no, or one question for you. A gate holds the real tools and opens only for a go. Every action leads back to your exact words, and words that are not yours never count.
 
-![The audit page](docs/audit.png)
+![The audit page of the run with real agents](docs/audit.png)
 
 ## See it now
 
-Open `demo/audit.html`. It is one file and needs nothing else. The people and the money are invented, and the agents are a script; the record came from a real Meko.
+Nothing to install. Open these files:
+
+| | Real agents | Scripted story |
+|---|---|---|
+| Who acts | Claude and Codex, 11 sessions | a script, so it always plays the same way |
+| Audit page | `demo/real/audit.html` | `demo/audit.html` |
+| Short report, ready to print | `demo/real/report.html` | `demo/report.html` |
+
+The people, the shops and the money are invented. In the real run we wrote the jobs and Maya's lines; everything the agents say and do is their own. The scripted story also shows what no real agent did in our run: paying for something else, and going around the gate.
+
+Both records carry their seals, so you can check them yourself. You need Node 22.13 or newer, and no other packages:
+
+```sh
+node bin/whosaidgo.js check --from demo/real/history.json
+node bin/whosaidgo.js trace D3 --from demo/real/history.json
+npm test
+```
 
 ## Run it
 
-You need Node 22.13 or newer. There are no other packages to install.
-
 ```sh
-npm test                    # reading and deciding, no Meko needed
 scripts/meko.sh fetch       # open source Meko, about 140 MB, kept inside this folder
 scripts/meko.sh start
 npm run test:meko           # against the real Meko
-npm run demo                # plays the story, writes demo/audit.html
+npm run demo                # plays the scripted story and writes its pages
+npm run real                # 11 short runs with claude and codex; both must be logged in, and it uses your quota
 scripts/meko.sh stop
 ```
+
+`npm run real` passes all settings on the command line. It does not change your Claude or Codex settings.
 
 ## Use it
 
@@ -29,11 +45,13 @@ scripts/meko.sh stop
 whosaidgo() { node bin/whosaidgo.js "$@"; }
 whosaidgo init --person Maya --agents Otto,Iris
 whosaidgo say "Buy paper cups, no more than \$40 in total." --heard-by Otto
-whosaidgo ask --agent Iris --act pay --what "paper cups" --amount 18
-whosaidgo start D1 && whosaidgo done D1 --paid 18 --receipt "Corner shop, 100 cups"
-whosaidgo report audit.html
+WHOSAIDGO_OUTSIDE_KEY=... whosaidgo gate --outside http://127.0.0.1:9000   # prints one token per agent
+whosaidgo report audit.html                 # the audit page
+whosaidgo report --print report.html        # the short report
 ```
 
-For agents, add the MCP server `node bin/whosaidgo.js mcp --dir <your .whosaidgo folder>`. It has no tool to speak for you.
+Each agent gets the MCP server `node bin/whosaidgo.js mcp` with its own `WHOSAIDGO_GATE` and `WHOSAIDGO_TOKEN`. It has no key and no tool to speak for you.
+
+The only outside we have connected is the small demo town in `demo/town.js`. A real bank or mail server needs its own adapter with the same six functions as `src/outside.js`.
 
 How it works: [DESIGN.md](DESIGN.md). What we use from Meko, and what we found: [MEKO.md](MEKO.md).

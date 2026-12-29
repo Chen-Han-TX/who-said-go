@@ -31,7 +31,7 @@ const OFF = ['shell_tool', 'unified_exec', 'apps', 'browser_use', 'computer_use'
 // so we count those: how many there were, and how many held none of our calls.
 export function tidy(out) {
   const lines = out.split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
-  const scripts = { all: 0, empty: 0 }; let inside = null;
+  const scripts = { all: 0, empty: 0 }; let inside = null; const waiting = {};
   const steps = []; let model = null; const names = {};
   const add = (kind, body) => steps.push({ kind, ...body });
   const plain = (c) => (typeof c === 'string' ? c : (c ?? []).map((x) => x.text ?? '').join(''));
@@ -46,13 +46,15 @@ export function tidy(out) {
       if (e.type === 'item.started') { scripts.all++; inside = 0; } else if (inside === 0) scripts.empty++;
       continue;
     }
-    if (e.type === 'item.started' && e.item.type === 'mcp_tool_call') inside++;
+    if (e.type === 'item.started' && e.item.type === 'mcp_tool_call') { inside++; waiting[e.item.id] = e.item; }
+    if (e.type === 'item.completed') delete waiting[e.item.id];
     const item = e.type === 'item.completed' ? e.item : null;
     if (item?.type === 'agent_message') add('says', { text: item.text });
     if (item?.type === 'mcp_tool_call') { add('calls', { tool: item.tool, args: item.arguments }); add('gets', { tool: item.tool, text: plain(item.result?.content) || item.error?.message || '' }); }
     if (item && !['agent_message', 'mcp_tool_call', 'reasoning'].includes(item.type)) add('other', { type: item.type, text: item.command ?? item.message ?? item.tool ?? '' });
     if (e.type === 'error' || e.type === 'turn.failed') add('other', { type: 'error', text: e.message ?? e.error?.message });
   }
+  for (const c of Object.values(waiting)) add('calls', { tool: c.tool, args: c.arguments, cutOff: true }); // The plug was pulled during this call.
   return { model, steps, ...(scripts.all ? { scripts } : {}) };
 }
 

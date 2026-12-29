@@ -12,7 +12,8 @@ One datapack per project. One conversation for the person, one per agent. Each t
 |---|---|---|
 | `said` | the person | exact words, who heard them, the rules read from them, what it answers or takes back |
 | `decision` | the judge | the request, the verdict, the rule, the sentence, what else was known, claims that did not count |
-| `started`, `done`, `failed` | the judge | the last check, the receipt's hash, the real amount |
+| `started`, `done`, `failed` | the judge | the last check, the receipt's hash, the real amount, who finished it |
+| `blocked` | the judge | what an agent tried, what was allowed, what it really was |
 
 Memories, learnings, knowledge and artifacts sit around this record. They help agents and readers. **They never decide.**
 
@@ -48,26 +49,30 @@ Questions, "maybe", "if…", quoted speech and "post it" (what is *it*?) are rea
 
 Actions that were allowed but not started stop at once, because `start` checks again. Finished ones are listed: this was done because of those words. Actions that rest on those are marked "look again". A payment already under way can still report its receipt, marked as late.
 
+## The gate: asking is not optional
+
+```
+ agent --(own token)--> gate --(only the gate has the key)--> bank, boards, mail
+                         |  1. is there a go, for this agent, not used yet?
+                         |  2. read the bill at the shop. Same thing, payee, amount, day?
+                         |  3. look at the record one last time, then act once
+                         +--> receipt from the outside --> record (Meko)
+```
+
+- Agents get an MCP server with no keys. An agent that never asks has nothing to act with.
+- The gate does not believe the agent's description. It reads the bill itself. "Paper cups" with a bill for balloons is stopped, and both are written down.
+- A text must be, letter by letter, the text the person said yes to.
+- **Lost answer.** If the bank does not answer, the action stays "started". The next agent, from any vendor, must look outside first. The same reference never acts twice.
+- **Price list.** If a shared document says less than the bill, a go becomes a question. Documents can only make the answer narrower.
+
 ## The audit page
 
-```
- Every action here leads back to something Maya said.
- [Who said Otto could pay $120?] [Who stopped the $80 payment?] [...]
+One file, made from the saved record. Click an action and walk back: receipt, last check, question, claims that did not count, the exact words. Blue is always the person's own words. A dashed box is always someone else's. The page also puts the bank's own list next to our record, holds the agents' full sessions, and says if the agents were real or a script. `report --print` makes a short paper version.
 
- What the agents did              | Otto paid $120, because Maya said so.
- 09:41 Otto paid $120      Done > |  o 09:42 paid, receipt
- 11:15 Otto wanted $80     No     |  o 09:42 last check
- 14:20 Iris put the poster Done   |  o 09:41 may I? -> go
- ...                              |  * 09:02 "You can book Hillside Hall ... up to $150."
-                                  |  action | Maya's words   (what, money, day)
-```
-
-Blue is always the person's own words. A dashed box is always someone else's. The page is one file made only from the record, and each decision is run again to show that the answer does not change.
+The saved record holds every turn, its seal and the public keys. So `check --from` proves it again from zero, without Meko.
 
 ## The weakest point
 
-**The judge believes the agent's description.** An agent can say "paper cups" and buy something else, or not ask at all. Also, on one computer, an agent running as the same user could read the judge's key file. So this keeps honest agents inside the words and makes mistakes visible. It is not a cage for a hostile program.
-
-How the demo answers it today: every "go" is tied to exact values, and the page says plainly what it cannot know. A receipt above the allowed amount is marked in red (tested, not yet in the story). Next step: a small payment gate that holds the money tool itself and opens only for a "go" with the same values.
+**The gate only guards what is behind it.** If an agent also has a shell and your bank password, it does not need us. And on one computer, a program running as the same user could read the gate's key files. For real use, the gate belongs on another machine or under another user. We have not built that.
 
 **Second weak point: English is wide, and the reader is narrow.** It will sometimes ask when a human would have understood. We chose that side on purpose: an extra question costs seconds.

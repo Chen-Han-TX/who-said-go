@@ -15,21 +15,24 @@ node scripts/probe-meko.js                       # tries every feature below, th
 | Meko feature | What we keep there | Where in our code | See it |
 |---|---|---|---|
 | **Conversations** | One conversation for the person, one per agent. Every sentence, decision and receipt is a turn. This is the record that decides. | `append()` and `load()` in `src/book.js` | `node bin/whosaidgo.js trace --dir demo/.book` |
-| **Decision traces** | Each decision turn carries `reasoning` (which sentence, which rule) and `plan` (next steps). Meko adds its own call log: what the agent looked up just before. | `ask()`, `lookups()` in `src/book.js` | `lookups` in `demo/history.json`; REST output below |
+| **Decision traces** | Each decision turn carries `reasoning` (which sentence, which rule) and `plan` (next steps). Meko adds its own call log: what was looked up just before. | `ask()`, `lookups()` in `src/book.js` | `lookups` in `demo/history.json`; REST output below |
 | **Memories** | A signpost for each sentence, and each claim by someone else (`kind: heard`), so agents find them by meaning. | `remember()`, `heard()` | `scripts/meko.sh cli search "what did Maya say about cups" --datapack <name>` |
-| **Learnings** | A lesson from one agent, promoted with `memory_promote`, so other agents see it in the shared knowledge. | `learn()` | Decision D10 in the demo shows Otto's lesson to Juno |
-| **Knowledge** | Documents, such as the hall's hire terms. Shown beside a decision. | `addDocument()`, `lookAround()` | D2 and D11 in the demo |
-| **Artifacts** | Receipts, the poster, the finished audit page. The SHA-256 is in our sealed entry. | `keep()` | `GET /api/v1/datapacks/<id>/artifacts` |
+| **Learnings** | A lesson from one agent, promoted with `memory_promote`, so other agents see it in the shared knowledge. | `learn()`, `lookUp()` | Real run, sessions 4 and 5: Codex wrote that the board shows 120 characters; Claude looked it up and wrote 108 |
+| **Knowledge** | The hall's price list. Every payment is compared with it. A bill above the list turns a go into a question. | `withPrice()` in `src/book.js`, `listedPrice()` in `src/decide.js` | Real run, D1: bill $150, list $120 |
+| **Artifacts** | Each receipt, exactly as the bank or board gave it. The SHA-256 is in our sealed entry. | `keep()`, `finish()` in `src/gate.js` | `GET /api/v1/datapacks/<id>/artifacts` |
+| **Resume after a crash** | The open action is in the shared record, so an agent from another vendor can finish it. | `lookOutside()` in `src/gate.js` | Real run, D3: Codex was cut off while paying, Claude found the payment |
 | **Datapack** | One per project. | `Book.create()` | `scripts/meko.sh cli datapacks` |
+
+In the real run, two vendors (Claude Code 2.1.345 and codex-cli 0.180.0) shared one datapack through our MCP server. They did not talk to Meko directly.
 
 Real decision trace from the demo (REST, shortened):
 
 ```json
-{"input": "May I pay for paper cups (corner shop) for $18?",
+{"input": "May I pay for paper cups (Corner Shop) for $18?",
  "output": "GO. Maya said: \"Buy paper cups and napkins, no more than $40 in total.\"",
  "reasoning": "Rule: covered.\nS4 covers: Allows spending, about \"paper cup or napkin\", up to $40 in total.",
- "plan": ["start D9", "do it", "report the receipt for D9"],
- "calls": [{"tool": "memory_search", "ms": 27, "memory_n": 7, "ok": true}]}
+ "plan": ["start D12", "do it", "report the receipt for D12"],
+ "calls": [{"tool": "memory_search", "ms": 15, "memory_n": 8, "ok": true}]}
 ```
 
 ## MCP tools (40)
@@ -61,4 +64,4 @@ Points 3, 4 and 5 are why a sentence needs the person's own seal. See [DESIGN.md
 
 ## Meko Cloud later
 
-Set `WHOSAIDGO_MEKO_URL` and `WHOSAIDGO_MEKO_TOKEN`. One known problem: `knowledgebase_upload_file` exists only in local Meko; the cloud needs `knowledgebase_upload_document`. **Nothing has been run against the cloud yet.**
+Set `WHOSAIDGO_MEKO_URL` and `WHOSAIDGO_MEKO_TOKEN`. The plan, and the tables for Postgres, are in `src/cloud.js`. One known problem: `knowledgebase_upload_file` exists only in local Meko; the cloud needs `knowledgebase_upload_document`. **Nothing has been run against the cloud yet.**

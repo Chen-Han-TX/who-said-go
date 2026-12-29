@@ -216,7 +216,7 @@ function sessionSection(h) {
     gets: () => `<pre class="got">${esc(s.text)}</pre>`,
     other: () => `<p class="call">${esc(s.type)} ${esc(s.text)}</p>`,
   }[s.kind]?.() ?? '');
-  return `<section class="wide" id="sessions"><h2>Everything the agents said and did</h2><p class="narrow">${count(runs.length, 'session')}, in order, not edited. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${scripts.all} times, and ${scripts.empty} times the log shows no finished call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
+  return `<section class="wide" id="sessions"><h2>Everything the agents said and did</h2><p class="narrow">${count(runs.length, 'session')}, in order. The words are not edited. We left out thinking blocks, log numbers and token counts. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${scripts.all} times, and ${scripts.empty} times the log shows no call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
 ${runs.map((r) => `<details class="run" id="run-${r.n}"><summary>${r.n}. ${esc(r.name)} <span class="faint">${esc(r.vendor)}, ${r.seconds} seconds${r.killed ? ', cut off on purpose' : ''}</span><br><span class="job">${esc(short(r.job, 110))}</span></summary><p><strong>The job, written by us:</strong> ${esc(r.job)}</p>${r.steps.map(line).join('')}</details>`).join('')}</section>`;
 }
 
@@ -247,7 +247,7 @@ ${kind ? `<p class="kind"><strong>${kind[0]}</strong> ${esc(kind[1])}${other ? `
 <main><section class="list" aria-label="What the agents did"><h2>What the agents did</h2><ol>${rows}</ol></section>
 <section class="detail" aria-live="polite">${h.deeds.map((d) => trail(d, h)).join('')}${h.blocked.map((b) => blockedArticle(b, h)).join('')}${h.sentences.map((s) => sentenceArticle(s, h)).join('')}</section></main>
 ${testPanel(h)}
-${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprised us</h2><p class="narrow">Written by us after reading the ${count(h.run.runs.length, 'session')}. The rest of this page is made from the record.</p><ul class="surprises">${h.run.notes.map((n) => `<li><h3>${esc(n.title)}</h3><p>${esc(n.words)} <a href="#${esc(n.see)}">${n.see.startsWith('run') ? `Session ${esc(n.see.slice(4))}` : esc(n.see)}</a></p></li>`).join('')}</ul></section>` : ''}
+${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprised us</h2><p class="narrow">Written by us after reading the ${count(h.run.runs.length, 'session')}. The rest of this page comes from the record, the bank's list and the agents' logs.</p><ul class="surprises">${h.run.notes.map((n) => `<li><h3>${esc(n.title)}</h3><p>${esc(n.words)} <a href="#${esc(n.see)}">${n.see.startsWith('run') ? `Session ${esc(n.see.slice(4))}` : esc(n.see)}</a></p></li>`).join('')}</ul></section>` : ''}
 <section class="wide"><h2>Everything ${esc(person)} said</h2><ol class="said">${h.sentences.map((s) => {
     const n = h.deeds.filter((d) => d.sentence === s.id && d.verdict === 'go').length;
     const held = h.deeds.filter((d) => d.sentence === s.id && d.verdict !== 'go').length;
@@ -261,6 +261,7 @@ ${sessionSection(h)}
 <li>${same} of ${h.replay.length} decisions were made again from the record. ${same === h.replay.length ? 'Every answer was the same.' : '<strong class="bad">Some answers changed.</strong>'}</li>
 <li>No AI model made these decisions. ${Object.keys(RULES).length} fixed rules did.</li>
 ${books ? `<li>${books.allFit ? 'The bank, the boards and the mailing list show the same actions as our record.' : '<strong class="bad">The outside shows other actions than our record.</strong>'}</li>` : ''}
+${h.town ? `<li>The bank's list${h.run?.runs ? " and the agents' logs" : ''} on this page are plain copies. They carry no seal.</li>` : ''}
 <li>What it cannot know: what an agent does with a tool that is not behind the gate. And whoever controls the computer that runs the gate could take its keys.</li></ul>
 ${print ? `<p><a href="${esc(print)}">Open the short report for printing</a></p>` : ''}
 <details><summary>The rules</summary><ol>${Object.values(RULES).map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details></section>
