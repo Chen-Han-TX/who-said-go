@@ -45,13 +45,14 @@ The last line needs a Postgres of your own. It creates one schema there, `whosai
 
 ## Run it with Meko
 
-You need a Mac with Apple Silicon and macOS 14 or newer, or Linux. Everything stays in this folder.
+You need a Mac with Apple Silicon and macOS 14 or newer, or Linux. We ran it on a Mac only. Everything stays in this folder. Put the folder somewhere with a short path, such as your home folder: Meko does not start when its data folder has a path longer than about 100 characters.
 
 ```sh
 scripts/meko.sh fetch       # open source Meko, about 140 MB, kept inside this folder
 scripts/meko.sh start
 npm run test:meko           # against the real Meko
 npm run demo                # plays the scripted story and writes its pages
+npm run sql                 # asks the new record in SQL and adds the answers to the pages (after npm install)
 npm run real                # 12 short runs with claude and codex; both must be logged in, and it uses your quota
 scripts/meko.sh stop
 ```

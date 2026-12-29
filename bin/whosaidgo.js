@@ -114,7 +114,7 @@ const commands = {
     for (const d of rest[0] ? deeds.filter((x) => x.id === rest[0]) : deeds) {
       const s = sentences.find((x) => x.id === d.sentence);
       console.log(`${d.id}  ${d.state.toUpperCase()}  ${d.agent}: ${describe(d.action)}`);
-      console.log(s ? `    ${s.id}, ${s.at.slice(0, 16).replace('T', ' ')}, said by ${s.by} to ${s.heardBy}: "${s.words}"` : `    ${d.say}`);
+      console.log(s ? `    ${s.id}, ${s.at.slice(0, 16).replace('T', ' ')}, said by ${s.by}${s.heardBy && s.heardBy !== 'the person' ? ` to ${s.heardBy}` : ''}: "${s.words}"` : `    ${d.say}`);
       if (rest[0]) showVerdict(d);
     }
   },
