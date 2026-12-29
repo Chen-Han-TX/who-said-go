@@ -8,7 +8,7 @@ Who Said Go makes every agent ask first: *which sentence allows this?* It answer
 
 ## See it now
 
-Nothing to install. Open these files:
+Nothing to install. Get this folder (clone it, or download the zip) and open these files in a browser:
 
 | | Real agents | Scripted story |
 |---|---|---|
@@ -16,13 +16,13 @@ Nothing to install. Open these files:
 | Audit page | `demo/real/audit.html` | `demo/audit.html` |
 | Short report, ready to print | `demo/real/report.html` | `demo/report.html` |
 
-Press **Check all seals** on the audit page, then change one word.
+Press **Check all seals** on the audit page, then change one word. We tried this in Chrome and in the Firefox and WebKit engines.
 
 We ran the real story twice, and kept both. `demo/real-1/` is the first run, with older and looser rules.
 
 The people, the shops and the money are invented. In the real run we wrote the jobs and Maya's lines; everything the agents say and do is their own. The scripted story also shows what no real agent did in our run: paying for something else, and going around the gate.
 
-Every record carries its seals and public keys. The check shows whether an entry was changed, dropped or moved since it was signed. It cannot show whether the whole file was swapped, keys included. You can also run it from the command line. You need Node 22.13 or newer, and no other packages:
+Every record carries its seals and public keys. The check shows whether an entry was changed, dropped or moved since it was signed. It cannot show whether the whole file was swapped, keys included. You can also run it from the command line. You need [Node](https://nodejs.org) 22.13 or newer, and no other packages:
 
 ```sh
 node bin/whosaidgo.js check --from demo/real/history.json
@@ -30,7 +30,22 @@ node bin/whosaidgo.js trace D3 --from demo/real/history.json
 npm test
 ```
 
-## Run it
+## Ask it in SQL
+
+Meko holds the record that decides. Postgres holds a copy, for sums and links: what was done because of each sentence and what it cost, which actions have no receipt, and what is touched if a sentence is taken back. The audit page shows all three, with their SQL. Why we split it this way: [MEKO.md](MEKO.md#meko-and-postgres).
+
+```sh
+npm install                 # a Postgres that runs inside Node (PGlite), and the pg driver; about 28 MB
+npm run test:sql
+WHOSAIDGO_PG_URL=postgresql://user:password@host:5432/db \
+  node bin/whosaidgo.js postgres --from demo/real/history.json
+```
+
+The last line needs a Postgres of your own. It creates one schema there, `whosaidgo`. The tables are in `sql/schema.sql`. We ran them on PGlite and on PostgreSQL 17, not on YugabyteDB or Meko Cloud yet.
+
+## Run it with Meko
+
+You need a Mac with Apple Silicon and macOS 14 or newer, or Linux. Everything stays in this folder.
 
 ```sh
 scripts/meko.sh fetch       # open source Meko, about 140 MB, kept inside this folder
@@ -58,4 +73,4 @@ Each agent gets the MCP server `node bin/whosaidgo.js mcp` with its own `WHOSAID
 
 The only outside we have connected is the small demo town in `demo/town.js`. A real bank or mail server needs its own adapter with the same six functions as `src/outside.js`.
 
-How it works: [DESIGN.md](DESIGN.md). What we use from Meko, and what we found: [MEKO.md](MEKO.md).
+How it works: [DESIGN.md](DESIGN.md). What we use from Meko, and what we found: [MEKO.md](MEKO.md). License: [Apache-2.0](LICENSE).

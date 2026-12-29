@@ -30,7 +30,9 @@ For anyone:
   report [page.html]                    the audit page, one file
   report --print [report.html]          the short report, ready to print, for someone who was not there
   save [history.json]                   a copy of the record, with every seal
-      Add --from history.json to trace, check or report: it reads the copy and needs no Meko.
+      Add --from history.json to trace, check, report or postgres: it reads the copy and needs no Meko.
+  postgres [S1]                         copy the record to Postgres (address in WHOSAIDGO_PG_URL) and ask it
+                                        three questions; S1 is the sentence to try taking back
   gate --outside <url>                  hold the real tools (key in WHOSAIDGO_OUTSIDE_KEY); prints one token per agent
   mcp                                   MCP server for one agent (stdio), needs WHOSAIDGO_GATE and WHOSAIDGO_TOKEN
 
@@ -132,6 +134,15 @@ const commands = {
     return `Wrote ${file}${o.print ? '. Open it and print, or save it as PDF.' : ''}`;
   },
   async save() { const file = rest[0] ?? 'whosaidgo.json'; writeFileSync(file, JSON.stringify(await book.save(), null, 1)); return `Wrote ${file}`; },
+  async postgres() {
+    const { askAll, connect, copyTo } = await import('../src/postgres.js');
+    const h = await history(); const db = await connect();
+    try {
+      const copied = await copyTo(db, h); const { version, answers } = await askAll(db, h, rest[0]);
+      console.log(`${version.split(' ').slice(0, 2).join(' ')}. Copied ${Object.entries(copied).map(([t, n]) => `${n} ${t}`).join(', ')}. Every hash fits.`);
+      for (const a of answers) { console.log(`\n${a.ask}`); if (a.rows.length) console.table(a.rows.map((r) => Object.fromEntries(r.map((v, i) => [a.columns[i], v])))); else console.log(`  ${a.none}`); }
+    } finally { await db.end(); }
+  },
   async mcp() { const { serve } = await import('../src/mcp.js'); await serve({ gate: process.env.WHOSAIDGO_GATE, token: process.env.WHOSAIDGO_TOKEN }); },
   async gate() {
     const { Gate, agentTokens, serveGate } = await import('../src/gate.js');
@@ -149,7 +160,7 @@ function tookBack(s) {
 
 if (o.help || !commands[command]) { console.log(HELP); process.exit(command && !o.help ? 2 : 0); }
 try {
-  if (!book.config && !['init', 'mcp'].includes(command) && !(o.from && ['trace', 'check', 'report'].includes(command))) throw new Error('No record book here yet. Start with: whosaidgo init --person Maya --agents Iris,Otto');
+  if (!book.config && !['init', 'mcp'].includes(command) && !(o.from && ['trace', 'check', 'report', 'postgres'].includes(command))) throw new Error('No record book here yet. Start with: whosaidgo init --person Maya --agents Iris,Otto');
   const text = await commands[command]();
   if (text) console.log(text);
 } catch (error) {

@@ -218,6 +218,17 @@ function outsideSection(h) {
 <table class="books"><thead><tr><th>When</th><th>What the outside shows</th><th>Our record</th></tr></thead><tbody>${c.rows.map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.words)}</td><td>${r.fits ? `<a href="#${r.deed.id}">${r.deed.id}</a>, the same` : '<strong class="bad">No fitting entry</strong>'}</td></tr>`).join('')}${c.missing.map((d) => `<tr><td></td><td><strong class="bad">Nothing found</strong></td><td>${d.id}</td></tr>`).join('')}${c.refused.map((r) => `<tr><td>${when(r.at)}</td><td><strong>Refused at the door.</strong> Someone${r.from !== 'unknown' ? ` who gave the name ${esc(r.from)}` : ''} tried to ${esc(r.tried)}${r.body?.bill ? ` bill ${esc(r.body.bill)}` : ''} directly, without the gate's key.</td><td>Not in our record, because it did not go through the gate.</td></tr>`).join('')}</tbody></table></section>`;
 }
 
+// Three questions with their SQL and the answers saved from a real run of it. The page itself runs no SQL.
+function sqlSection(h, sql) {
+  if (!sql || sql.last !== h.proof?.head?.hash) return ''; // Answers from another record do not belong here.
+  const linked = (v) => esc(v).replace(/\b[DS]\d+\b/g, (id) => (h.deeds.some((d) => d.id === id) || h.sentences.some((s) => s.id === id) ? `<a href="#${id}">${id}</a>` : id));
+  const cell = (v, name) => (name === 'words' ? `<td class="voice">${esc(v)}</td>` : name === 'spent' ? `<td>${v === null ? 'no money' : usd(v)}</td>` : `<td>${linked(v)}</td>`);
+  const table = (a) => (a.rows.length ? `<table><thead><tr>${a.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${a.rows.map((r) => `<tr>${r.map((v, i) => cell(v, a.columns[i])).join('')}</tr>`).join('')}</tbody></table>` : `<p><strong>${esc(a.none)}</strong> <span class="faint">(0 rows)</span></p>`);
+  return `<section class="wide" id="sql"><h2>Ask the record in SQL</h2><p class="narrow">The agents share Meko, and the record there decides. Postgres holds a copy of the same sealed entries, for sums and links over many actions. No rule reads the copy.</p>
+${sql.answers.map((a) => `<details><summary>${esc(a.ask)}</summary><div class="table">${table(a)}</div>${a.id === 'take-back' ? '<p class="faint">Agents name what an action rests on. What they did not name is not here.</p>' : ''}<pre class="sql">${esc(a.sql)}</pre><p class="faint">$1 is this record.${a.params[1] ? ` $2 is ${esc(a.params[1])}.` : ''}</p></details>`).join('')}
+<p class="faint">This page runs no SQL. We ran these on ${dayName(`${sql.at}T00:00:00Z`)} in ${esc(sql.engine)}, and saved the answers. We have not run them in Meko Cloud or YugabyteDB yet.</p></section>`;
+}
+
 const short = (text, n) => (text.length > n ? `${text.slice(0, n).replace(/\s+\S*$/, '')} …` : text);
 function sessionSection(h) {
   const runs = h.run?.runs; if (!runs) return '';
@@ -233,7 +244,7 @@ function sessionSection(h) {
 ${runs.map((r) => `<details class="run" id="run-${esc(r.n)}"><summary>${esc(r.n)}. ${esc(r.name)} <span class="faint">${esc(r.vendor)}, ${esc(r.seconds)} seconds${r.killed ? ', cut off on purpose' : ''}</span><br><span class="job">${esc(short(r.job, 110))}</span></summary><p><strong>The job, written by us:</strong> ${esc(r.job)}</p>${r.steps.map(line).join('')}</details>`).join('')}</section>`;
 }
 
-export function page(h, { note = '', other = null, print = null } = {}) {
+export function page(h, { note = '', other = null, print = null, sql = null } = {}) {
   const { person } = h.config;
   const done = h.deeds.filter((d) => d.state === 'done');
   const spent = done.reduce((t, d) => t + (d.paid ?? 0), 0);
@@ -255,7 +266,7 @@ export function page(h, { note = '', other = null, print = null } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? ${esc(h.config.name.replace(/ \d+$/, ''))}</title><style>${CSS}</style></head><body>
 <header><p class="brand">Who Said Go</p><h1>Every action here leads back to something <span class="voice">${esc(person)} said</span>.</h1>
 <p class="lead">Who Said Go is a memory and a gate for AI agents. The memory keeps what ${esc(person)} said and every decision. The gate holds the keys to the bank, the notice boards and the mail, and it opens only if ${esc(person)}'s words allow the action.</p>
-<p class="faint">The memory is Meko, open source software by YugabyteDB. It lets agents from different companies share what they know.</p>
+<p class="faint">The memory is Meko, open source software from Yugabyte, the company behind the YugabyteDB database. It lets agents from different companies share what they know.</p>
 <p class="stats">${h.config.agents.length} AI agents worked for ${esc(person)}. They asked ${count(h.deeds.length, 'time')}. ${count(done.length, 'thing was', 'things were')} done, and ${usd(spent)} was spent. ${h.blocked.length ? `The gate stopped ${count(h.blocked.length, 'attempt')}. ` : ''}${waiting ? `${count(waiting, 'question waits', 'questions wait')} for ${esc(person)}.` : ''}</p>
 ${kind ? `<p class="kind"><strong>${kind[0]}</strong> ${esc(kind[1])}${links.map((o) => ` <a href="${esc(o.href)}">See ${esc(o.name)}</a>.`).join('')}</p>` : ''}
 <p class="key"><span class="voice">Blue is ${esc(person)}'s own words.</span> <span>Black was written by a program.</span> <span class="dash">A dashed box was said by someone else, and is not counted.</span></p>${note ? `<p class="faint">${esc(note)}</p>` : ''}</header>
@@ -273,6 +284,7 @@ ${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprise
   }).join('')}</ol></section>
 ${others.length || h.forged.length ? `<section class="wide"><h2>Said by others. Not counted.</h2><div class="others">${others.map((x) => `<div class="other"><p>“${esc(x.words)}”</p><p class="faint">From ${esc(x.from)}. See <a href="#${x.id}">${x.id}</a>.</p></div>`).join('')}${h.forged.map((f) => `<div class="other"><p>“${esc(f.words)}”</p><p class="faint">This message could not be verified.</p></div>`).join('')}</div></section>` : ''}
 ${outsideSection(h)}
+${sqlSection(h, sql)}
 ${sessionSection(h)}
 <section class="wide check"><h2>Can you trust this page?</h2><ul>
 <li>${h.damage ? `<strong class="bad">${esc(h.damage)}</strong>` : `No entry in this file was changed, dropped or moved since it was signed. There are ${h.entries.length}. <a href="#sealbox">Check it yourself</a>.`}</li>
@@ -353,6 +365,7 @@ button.quiet{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(-
 .test .ask{font-size:22px;line-height:1.35;max-width:52ch}#clock{font-size:22px;font-variant-numeric:tabular-nums;margin-right:14px}
 button{font:inherit;font-weight:550;padding:9px 16px;border:0;border-radius:6px;background:var(--ink);color:#fff;cursor:pointer}button:hover{background:#2c3a34}
 .surprises{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:20px 40px;max-width:1040px}.surprises p{margin:4px 0 0}
+#sql details{border-top:1px solid var(--line);margin:0;padding:12px 0}#sql summary{font-size:19px}#sql .table{overflow-x:auto;margin:10px 0 4px}#sql thead th{padding-right:18px}#sql td{padding-right:18px}.sql{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:14px 16px;white-space:pre;overflow-x:auto;overflow-wrap:normal}
 .books{background:none}.trail table{margin-bottom:12px}.books td:first-child{white-space:nowrap;padding-right:22px;color:var(--soft);font-size:15px}
 .run{border-top:1px solid var(--line);margin:0;padding:10px 0}.run summary{line-height:1.4}.job{font-weight:400;color:var(--soft);margin-left:18px}
 .says{margin:12px 0;max-width:80ch;white-space:pre-line}.call{font-size:15px;overflow-wrap:anywhere;margin:12px 0 4px}.got{font-size:14px;color:var(--soft);border-left:3px solid var(--line);padding-left:12px;max-height:180px;overflow:auto;margin:0}

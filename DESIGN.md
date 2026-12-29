@@ -15,7 +15,7 @@ One datapack per project. One conversation for the person, one per agent. Each t
 | `started`, `done`, `failed` | the judge | the last check, the receipt's hash, the real amount, who finished it |
 | `blocked` | the judge | what an agent tried, what was allowed, what it really was |
 
-Memories, learnings, knowledge and artifacts sit around this record. They help agents and readers. **They never decide.**
+Memories, learnings, knowledge and artifacts sit around this record. They help agents and readers. **They never decide.** The same goes for the copy in Postgres, which is there for questions in SQL ([why](MEKO.md#meko-and-postgres)).
 
 ## How a decision is made
 

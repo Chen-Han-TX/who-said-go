@@ -14,7 +14,10 @@ for (const [folder, links] of Object.entries(PAGES)) {
   const file = here(`${folder}/history.json`);
   if (!existsSync(file)) continue;
   const h = fromSaved(JSON.parse(readFileSync(file, 'utf8')));
-  writeFileSync(here(`${folder}/audit.html`), page(h, { other: links.map(([href, name]) => ({ href, name })), print: 'report.html' }));
+  const answers = here(`${folder}/sql.json`);
+  const sql = existsSync(answers) ? JSON.parse(readFileSync(answers, 'utf8')) : null;
+  if (sql && sql.last !== h.proof.head.hash) console.log(`${folder}/sql.json is from another record. Run \`npm run sql\`.`);
+  writeFileSync(here(`${folder}/audit.html`), page(h, { sql, other: links.map(([href, name]) => ({ href, name })), print: 'report.html' }));
   writeFileSync(here(`${folder}/report.html`), report(h));
   console.log(`Wrote demo/${folder === '.' ? '' : `${folder}/`}audit.html and report.html`);
 }

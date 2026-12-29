@@ -6,7 +6,7 @@ import { fromSaved } from '../src/record.js';
 import { page } from '../src/page.js';
 import { report } from '../src/report.js';
 import { compare } from '../src/tell.js';
-import { copyTo, rows } from '../src/cloud.js';
+import { connect, rows } from '../src/postgres.js';
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../demo/${name}history.json`, import.meta.url), 'utf8'));
 const files = { script: '', real: 'real/', 'first real run': 'real-1/' };
@@ -55,10 +55,17 @@ test('the test panel hides its answer, and the answer is not in the question', (
   assert.ok(!panel.slice(0, panel.indexOf('id="answered"')).includes('You can book'));
 });
 
-test('Postgres copy: rows are ready, and without a database it says so', async () => {
+test('Postgres copy: rows are ready, and without an address it says so', async () => {
   const h = fromSaved(load(''));
-  assert.equal(rows(h).decided.length, h.deeds.length);
-  await assert.rejects(copyTo(null, h), /not connected/);
+  assert.equal(rows(h).decisions.length, h.deeds.length);
+  await assert.rejects(connect(''), /WHOSAIDGO_PG_URL/);
+});
+
+test('the page shows saved SQL answers only next to the record they came from', () => {
+  const sql = JSON.parse(readFileSync(new URL('../demo/real/sql.json', import.meta.url), 'utf8'));
+  const html = page(fromSaved(load('real/')), { sql });
+  assert.match(html, /This page runs no SQL/); assert.match(html, /with recursive touched/);
+  assert.doesNotMatch(page(fromSaved(load('')), { sql }), /with recursive touched/);
 });
 
 test('saved fields cannot replace verification results', () => {

@@ -35,6 +35,26 @@ Real decision trace from the demo (REST, shortened):
  "calls": [{"tool": "memory_search", "ms": 15, "memory_n": 8, "ok": true}]}
 ```
 
+## Meko and Postgres
+
+Meko is the center. The agents share it, and the record there decides. Postgres is a copy for questions that need sums and links.
+
+| Where | What | Why there |
+|---|---|---|
+| **Meko conversations** | every sentence, decision and receipt, with its seal | The agents already share it, whatever company made them. The gate reads it before every action |
+| **Meko memories, knowledge, artifacts** | signposts, lessons, the price list, the receipt files | Agents find them by meaning, or fetch the file back whole |
+| **Postgres** | a copy of the sealed entries, and tables read from them | "What did this sentence cost?" is one query. The tables also refuse a go without a sentence, and a receipt without a go |
+
+This follows Meko's own docs, read on 30 December 2026:
+
+- [Connect to an AMP database](https://docs.mekodata.ai/use-meko/amp/): "AMP is a Postgres database in a datapack. Use it when an app needs a database to connect to. Memories, files, and team knowledge stay in the datapack tools, not in AMP."
+- Conversations and memories are not tables you can query. The docs say so in a page that is only left in [llms-full.txt](https://docs.mekodata.ai/llms-full.txt) ("Database access"). That is why we copy the entries and do not join Meko's own tables.
+- That old page also promises a connection string with every datapack. The API reference now says those fields are empty. So AMP is the way in.
+
+`node bin/whosaidgo.js postgres` checks the seals first and copies nothing from a damaged record. It writes one record in one transaction. Then Postgres works out every SHA-256 again and compares the chain. Run it again at any time: it replaces the copy. The judge never reads Postgres, so a changed row there cannot allow anything.
+
+**Tested:** PGlite 0.6.4, and a real PostgreSQL 17.12 through the `pg` driver, 12 tests on each. **Not tested:** AMP, Meko Cloud, YugabyteDB. The SQL uses no extensions.
+
 ## MCP tools (40)
 
 - **Conversations:** `conversation_create`, `_add_message`, `_get`, `_list`, `_update`, `_delete`
@@ -49,7 +69,7 @@ REST is at `/api/v1`. We ran `/datapacks/:id/conversations/:cid` (turns with the
 
 ## What does not exist, or surprised us
 
-1. **No Postgres in local Meko.** It stores everything in SQLite (Meko's `src/meko/docs/design.md`, "Storage"). Its docs say the cloud's replies have database fields (`db_access`, `ysql`) that local Meko strips, so Postgres needs a cloud account. **Not tested.**
+1. **No Postgres in local Meko.** It stores everything in SQLite (Meko's `src/meko/docs/design.md`, "Storage"). A Postgres database inside a datapack needs Meko Cloud. See "Meko and Postgres" below.
 2. **No access control between agents.** Local Meko has one user, and every datapack is `grant: "owner"`. Sharing answers `409 CLOUD_NOT_LINKED`. All agents share one token. Roles such as `viewer` exist only in the cloud. **Not tested.**
 3. **On this computer, no token is needed.** A call with no token got HTTP 200; a call with a wrong token got 401. The docs explain it: a program without a token counts as the local browser. They say `meko ui stop` closes this. We did not test that.
 4. **`agent_id` is a claim, not a proof.** Another program wrote "I agree to pay the deposit of $80." into the person's conversation, only by sending the person's `agent_id`. It could also delete the whole conversation.
@@ -64,4 +84,10 @@ Points 3, 4 and 5 are why a sentence needs the person's own seal. See [DESIGN.md
 
 ## Meko Cloud later
 
-Set `WHOSAIDGO_MEKO_URL` and `WHOSAIDGO_MEKO_TOKEN`. The plan, and the tables for Postgres, are in `src/cloud.js`. One known problem: `knowledgebase_upload_file` exists only in local Meko; the cloud needs `knowledgebase_upload_document`. **Nothing has been run against the cloud yet.**
+**Nothing has been run against the cloud yet.** The steps, once there is an account:
+
+1. Set `WHOSAIDGO_MEKO_URL` and `WHOSAIDGO_MEKO_TOKEN`, and run `npm run test:meko`.
+2. Change `addDocument()` in `src/book.js`: `knowledgebase_upload_file` exists only in local Meko; the cloud needs `knowledgebase_upload_document`.
+3. Ask an agent to create an AMP database in the datapack, with a public endpoint for your own address. Save the password; it is shown once. Put the address in `WHOSAIDGO_PG_URL`.
+4. Run `npm run test:sql`, then `node bin/whosaidgo.js postgres`, and write the result here.
+5. Try the cloud's roles: agents may read the person's conversation, but not write to it.
