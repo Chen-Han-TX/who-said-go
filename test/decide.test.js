@@ -219,3 +219,13 @@ test('a named shop must be the payee', () => {
   const record = said('Buy cups from Corner Shop for $20.');
   assert.notEqual(decide(record, pay('Corner Shop cups', 18, { to: 'Another shop' }), AT).verdict, 'go');
 });
+
+test('overlapping grants do not reset the total', () => {
+  const record = did(said(CUPS, 'Buy paper cups, up to $15.'), pay('paper cups', 14), { sentence: 'S2', n: 3 });
+  assert.notEqual(decide(record, pay('napkins', 30), AT).verdict, 'go');
+});
+
+test('a narrower review rule survives a later title', () => {
+  const record = said(LIST, "Send the notice to the parents' list.");
+  check(record, { agent: 'Pip', act: 'send', what: 'notice', to: "parents' list" }, 'ask', 'askfirst');
+});

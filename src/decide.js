@@ -124,8 +124,14 @@ export function decide(record, a, at) {
       : out('no', 'repeat', `${same.id} was started and has no receipt. Check outside if it went through before you try again.`, { repeats: same.id });
   }
 
-  const usedBy = (id) => {
-    const mine = record.deeds.filter((d) => d.sentence === id && ['go', 'started', 'done'].includes(d.state));
+  const usedBy = (s, r) => {
+    const mine = record.deeds.filter((d) => {
+      if (!['go', 'started', 'done'].includes(d.state) && !(d.state === 'stopped' && d.was === 'started')) return false;
+      if (d.sentence === s.id) return true;
+      // A payment also counts against wider budgets that were in force when it was requested.
+      if (r.effect !== 'allow' || r.limit === undefined || !d.action.amount || d.n <= s.n) return false;
+      return fit(r, d.action, { times: 0, spent: 0 }, d.at ?? at).misses.every((m) => m.part === 'amount');
+    });
     return { times: mine.length, spent: mine.reduce((sum, d) => addMoney(sum, d.paid ?? d.action.amount ?? 0), 0) };
   };
   const bans = []; const covers = []; const close = [];
@@ -135,8 +141,8 @@ export function decide(record, a, at) {
       if (was) steps.push({ sentence: s.id, result: 'gone', why: `taken back by ${s.takenBack}` });
       continue;
     }
-    const used = usedBy(s.id);
     for (const r of s.rules) {
+      const used = usedBy(s, r);
       if (r.effect === 'deny' || r.effect === 'askfirst') {
         const over = (r.until && at.slice(0, 10) > r.until) || (r.from && at.slice(0, 10) < r.from);
         const hit = !over && banned(r, a, r.over ? usedInAct(record, r) : used);
@@ -162,7 +168,7 @@ export function decide(record, a, at) {
   }
 
   // A later sentence that names the thing beats an earlier ban. Nothing else does.
-  const beats = (c, b) => c.s.n > b.s.n && (c.r.exact || c.r.needs.some((n) => n.role === 'what'));
+  const beats = (c, b) => c.s.n > b.s.n && (c.r.exact || (b.r.effect === 'deny' && !b.r.exact && !b.r.over && c.r.needs.some((n) => n.role === 'what')));
   const standing = bans.filter((b) => !covers.some((c) => beats(c, b)));
   const hard = standing.filter((b) => b.forbids).at(-1);
   if (hard) return out('no', 'ban', `${hard.s.by} said no: "${hard.s.words}"`, { sentence: hard.s.id });
