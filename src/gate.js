@@ -45,6 +45,9 @@ export class Gate {
       const why = { asked: `${deed.id} is a question, not a go.`, refused: `${deed.id} was a no.`, stopped: `The words behind ${deed.id} were taken back.`, done: `${deed.id} is already done. A go works once.`, started: `${deed.id} was started and has no receipt. Use look_outside first.`, failed: `${deed.id} failed. Ask again.` }[deed.state];
       return stop(why);
     }
+    if (['send', 'publish'].includes(tool) && !record.sentences.some((s) => s.id === deed.sentence && s.answers && s.yes)) {
+      return stop('Ask for approval of the exact text first.');
+    }
     let differences, bill;
     try { ({ differences, bill } = await this.differences(deed.action, tool, given)); } catch (e) { return stop(e.message); }
     if (differences.length) {

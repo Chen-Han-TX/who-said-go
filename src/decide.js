@@ -27,7 +27,7 @@ export const keyOf = (a) => [a.act, words(a.what).sort().join(' '), words(a.to).
 export function describe(a) {
   const to = a.to ? (a.act === 'pay' || a.act === 'agree' ? ` (${a.to})` : a.act === 'publish' ? ` on ${a.to}` : ` to ${a.to}`) : '';
   const verb = { pay: 'pay for', agree: 'agree to', share: 'give access to' }[a.act] ?? VERB[a.act];
-  return `${verb} ${a.what}${to}${a.amount ? ` for ${usd(a.amount)}` : ''}${a.day ? `, day ${a.day}` : ''}`;
+  return `${verb} ${a.what}${to}${a.amount ? ` for ${usd(a.amount)}` : ''}${a.day ? `, day ${a.day}` : ''}${a.bill ? `, bill ${a.bill}` : ''}${a.text ? `, text ${JSON.stringify(a.text)}` : ''}`;
 }
 
 // Compares one rule with one request. Returns what fits and the first things that do not.
@@ -74,6 +74,7 @@ function fit(rule, a, used, at) {
   const unsaid = [...new Set([...words(a.what), ...(a.act === 'pay' ? to : [])].filter((w) => !spokenWords.includes(w) && !NEUTRAL.has(w)))];
   const related = named > 0 || (rule.anyWhat && !rule.needs.length) || !rule.needs.length;
 
+  if (rule.reviewText && a.text && ['send', 'publish'].includes(a.act)) add('text', 'the exact text needs approval');
   if (rule.agent && rule.agent !== a.agent) add('agent', `only ${rule.agent} may do this, not ${a.agent}`);
   if (rule.day && a.day !== rule.day) add('day', `the sentence is for ${rule.day}${a.day ? `, this is for ${a.day}` : ', and this names no day'}`);
   const today = at.slice(0, 10);

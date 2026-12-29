@@ -49,7 +49,10 @@ try {
   // The board cuts a long text. The lesson reaches the next agent.
   const long = 'Bake sale! Saturday 16 January, 10:00 to 14:00, Hillside Hall. Home-made cake, bread and jam. Children are welcome. All the money goes to the school library.';
   const short = 'Bake sale, Saturday 16 January, 10:00 to 14:00, Hillside Hall. All the money goes to the school library.';
-  at(12, '08:50'); const first = await ask('Iris', 'go', { act: 'publish', what: 'bake sale notice', to: 'library notice board', text: long, after: [paid] });
+  const library = { act: 'publish', what: 'bake sale notice', to: 'library notice board', text: long, after: [paid] };
+  at(12, '08:48'); const draft = await ask('Iris', 'ask', library);
+  at(12, '08:49'); await maya(draft, true, 'Yes.');
+  at(12, '08:50'); const first = await ask('Iris', 'go', library);
   at(12, '08:51'); assert.match((await act('Iris', true, 'publish', { decision: first, to: 'library notice board', text: long })).receipt.cut, /120/);
   at(12, '08:53'); await w.call('Iris', 'learned', { words: 'The notice boards show only the first 120 characters, and they do not warn you. Keep a notice short.' });
   const town = { act: 'publish', what: 'bake sale notice', to: 'town notice board', text: short, after: [paid] };

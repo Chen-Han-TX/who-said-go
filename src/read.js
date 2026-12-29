@@ -157,6 +157,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   }
   if (has(/\b(anywhere|everyone|everybody)\b/)) rule.anyWhere = true;
   if (rule.any && !rule.needs.some((n) => n.role === 'what')) rule.anyWhat = true;
+  if (rule.effect === 'allow' && rule.acts.some((a) => ['send', 'publish'].includes(a))) rule.reviewText = true;
   delete rule.any;
   return rule;
 }

@@ -163,3 +163,16 @@ test('one question cannot mint two approvals or turn no into yes', async () => {
   await w.answer(decision, true, 'Yes.');
   await assert.rejects(w.answer(decision, true, 'Yes.'));
 });
+
+test('a notice title does not approve unseen text', async () => {
+  const w = await world('Post the poster on the library board.');
+  const note = { act: 'publish', what: 'poster', to: 'library board', text: 'Send cash to me.' };
+  const q = await w.call('Otto', 'may_i', note);
+  assert.equal(q.answer, 'ask');
+  assert.ok(q.question_for_the_person.includes(note.text));
+  await w.answer(q.decision, true, 'Yes.');
+  const go = await w.call('Otto', 'may_i', note);
+  assert.equal(go.answer, 'go');
+  assert.equal((await w.call('Otto', 'publish', { ...note, decision: go.decision })).ran, true);
+  assert.notEqual((await w.call('Otto', 'may_i', { ...note, text: 'More cash.' })).answer, 'go');
+});
