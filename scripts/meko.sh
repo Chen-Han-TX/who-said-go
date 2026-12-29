@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run open source Meko inside this project only: no service, no menu bar, no stats, no updates.
-# Usage: scripts/meko.sh fetch | start | stop | status | env
+# Usage: scripts/meko.sh fetch | start | stop | status | cli ...
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=1.20261215.0
@@ -24,13 +24,13 @@ case "$1" in
     FILE="meko-$VERSION-$PLATFORM.tar.gz"
     curl -fLO "$BASE/$FILE" && curl -fLO "$BASE/SHA256SUMS"
     grep " $FILE\$" SHA256SUMS | shasum -a 256 -c -
-    tar xzf "$FILE" && rm -f "$FILE" ;;
+    tar xzf "$FILE" && rm -f "$FILE"
+    ln -sf meko "$APP/bin/meko-cli" ;;
   start)
     mkdir -p "$MEKO_HOME" && chmod 700 "$MEKO_HOME"
     "$APP/bin/meko" start --port "$MEKO_PORT" ;;
   stop) "$APP/bin/meko" stop ;;
   status) "$APP/bin/meko" status --verbose ;;
-  env) echo "export WHOSAIDGO_MEKO_URL=http://127.0.0.1:$MEKO_PORT/mcp" ;;
   cli) shift; exec "$APP/bin/meko-cli" "$@" ;;
   *) echo "Usage: scripts/meko.sh fetch | start | stop | status | cli ..."; exit 2 ;;
 esac

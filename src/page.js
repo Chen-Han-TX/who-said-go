@@ -217,7 +217,7 @@ export function page(h, { note = '' } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? ${esc(h.config.name.replace(/ \d+$/, ''))}</title><style>${CSS}</style></head><body>
 <header><p class="brand">Who Said Go</p><h1>Every action here leads back to something <span class="voice">${esc(person)} said</span>.</h1>
 <p class="lead">${h.config.agents.length} AI agents worked for ${esc(person)}. They asked ${h.deeds.length} times. ${done.length} things were done, and ${usd(spent)} was spent. ${waiting ? `${waiting} still wait for ${esc(person)}.` : ''}</p>
-<p class="key"><span class="voice">Blue is ${esc(person)}'s own words.</span> <span>Black was written by a program.</span> <span class="dash">A dashed box was said by someone else, and is not counted.</span></p></header>
+<p class="key"><span class="voice">Blue is ${esc(person)}'s own words.</span> <span>Black was written by a program.</span> <span class="dash">A dashed box was said by someone else, and is not counted.</span></p>${note ? `<p class="faint">${esc(note)}</p>` : ''}</header>
 <nav aria-label="Start here"><h2>Start here</h2><ul>${questions(h).map(([id, q]) => `<li><a href="#${id}">${esc(q)}</a></li>`).join('')}</ul></nav>
 <main><section class="list" aria-label="What the agents did"><h2>What the agents did</h2><ol>${rows}</ol></section>
 <section class="detail" aria-live="polite">${h.deeds.map((d) => trail(d, h)).join('')}${h.sentences.map((s) => sentenceArticle(s, h)).join('')}</section></main>
@@ -231,8 +231,8 @@ export function page(h, { note = '' } = {}) {
 <li>${h.damage ? `<strong class="bad">${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. None is missing, and every seal fits.`}</li>
 <li>${same} of ${h.replay.length} decisions were made again from the record. ${same === h.replay.length ? 'Every answer was the same.' : '<strong class="bad">Some answers changed.</strong>'}</li>
 <li>No AI model made these decisions. ${Object.keys(RULES).length} fixed rules did.</li>
-<li>What it cannot know: if an agent describes an action falsely, or acts without asking, only the receipt can show it.</li></ul>
-<details><summary>The rules</summary><ol>${Object.values(RULES).map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details>${note ? `<p class="faint">${esc(note)}</p>` : ''}</section>
+<li>What it cannot know: whether an agent told the truth about an action, or acted without asking. For that, compare the receipts with the bank.</li></ul>
+<details><summary>The rules</summary><ol>${Object.values(RULES).map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details></section>
 <script>${JS}</script></body></html>`;
 }
 
