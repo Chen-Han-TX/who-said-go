@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'node:path';
 import { Meko } from './meko.js';
 import { ACT_NAMES, inWords, read, words } from './read.js';
 import { answerRules, decide, describe, listedPrice, takebackTargets } from './decide.js';
-import { build, replay, restingOn, verifyTurns } from './record.js';
+import { build, fromSaved, restingOn, verifyTurns } from './record.js';
 import { createKeys, hash, loadKey, loadPeople, seal } from './seal.js';
 
 const SETUP = '0'.repeat(32); // Meko asks for a conversation id even when there is none yet.
@@ -41,7 +41,7 @@ export class Book {
     return this.rooms[who];
   }
 
-  async load() {
+  async turns() {
     if (!this.config) throw new Error('No record book here yet. Run: whosaidgo init');
     const { datapack } = this.config;
     const turns = [];
@@ -53,7 +53,11 @@ export class Book {
         if ((page.messages ?? []).length < 100) break;
       }
     }
-    const checked = verifyTurns(turns, this.people, this.head());
+    return turns;
+  }
+
+  async load() {
+    const checked = verifyTurns(await this.turns(), this.people, this.head());
     return { ...checked, record: build(checked.entries, checked.damage) };
   }
 
@@ -249,7 +253,7 @@ export class Book {
 
   // Call this right before the action. It checks again, so a sentence taken back a second ago still stops it.
   start(id, actor) { return this.step(id, 'started', ['go'], { actor }, 'I am doing it now.'); }
-  fail(id, why, actor) { return this.step(id, 'failed', ['started'], { why, actor }, `It did not work: ${why}`); }
+  fail(id, why, actor) { return this.step(id, 'failed', ['go', 'started'], { why, actor }, `It did not work: ${why}`); }
 
   done(id, { paid, receipt, notice, actor } = {}) {
     return this.step(id, 'done', ['started'], async (deed) => {
@@ -302,10 +306,13 @@ export class Book {
     return { deed, sentence: record.sentences.find((s) => s.id === deed.sentence) ?? null };
   }
 
-  async history() {
-    const { entries, record, forged, damage } = await this.load();
-    return { config: { name: this.config.name, person: this.config.person, agents: this.config.agents }, entries, ...record, forged, damage, replay: replay(entries) };
+  // Everything needed to check the record later without Meko. It holds public keys only.
+  async save() {
+    const { name, person, agents } = this.config;
+    return { config: { name, person, agents }, keys: this.people.keys, head: this.head(), turns: await this.turns() };
   }
+
+  async history() { return fromSaved(await this.save()); }
 
   // Meko's own call log for an agent: what it looked up before each decision.
   async lookups(agent) {

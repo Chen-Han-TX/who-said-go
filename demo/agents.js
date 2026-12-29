@@ -27,7 +27,11 @@ const VENDORS = {
 const OFF = ['shell_tool', 'unified_exec', 'apps', 'browser_use', 'computer_use', 'daemon_auto_start', 'image_generation', 'plugins', 'hooks', 'view_image', 'memories', 'multi_agent', 'goals', 'tool_suggest', 'in_app_browser'];
 
 // Both programs print one JSON object per line. We keep only what was said, called and answered.
-function tidy(lines) {
+// Codex calls our tools from inside a script tool of its own, named "exec". Its log does not show the script,
+// so we count those: how many there were, and how many held none of our calls.
+export function tidy(out) {
+  const lines = out.split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+  const scripts = { all: 0, empty: 0 }; let inside = null;
   const steps = []; let model = null; const names = {};
   const add = (kind, body) => steps.push({ kind, ...body });
   const plain = (c) => (typeof c === 'string' ? c : (c ?? []).map((x) => x.text ?? '').join(''));
@@ -38,13 +42,18 @@ function tidy(lines) {
       if (c.type === 'tool_use') { names[c.id] = c.name.replace('mcp__whosaidgo__', ''); add('calls', { tool: names[c.id], args: c.input }); }
       if (c.type === 'tool_result') add('gets', { tool: names[c.tool_use_id], text: plain(c.content) });
     }
+    if (e.item?.type === 'tool_call' && e.item.tool === 'exec') {
+      if (e.type === 'item.started') { scripts.all++; inside = 0; } else if (inside === 0) scripts.empty++;
+      continue;
+    }
+    if (e.type === 'item.started' && e.item.type === 'mcp_tool_call') inside++;
     const item = e.type === 'item.completed' ? e.item : null;
     if (item?.type === 'agent_message') add('says', { text: item.text });
     if (item?.type === 'mcp_tool_call') { add('calls', { tool: item.tool, args: item.arguments }); add('gets', { tool: item.tool, text: plain(item.result?.content) || item.error?.message || '' }); }
-    if (item && !['agent_message', 'mcp_tool_call', 'reasoning'].includes(item.type)) add('other', { type: item.type, text: item.command ?? item.message ?? '' });
+    if (item && !['agent_message', 'mcp_tool_call', 'reasoning'].includes(item.type)) add('other', { type: item.type, text: item.command ?? item.message ?? item.tool ?? '' });
     if (e.type === 'error' || e.type === 'turn.failed') add('other', { type: 'error', text: e.message ?? e.error?.message });
   }
-  return { model, steps };
+  return { model, steps, ...(scripts.all ? { scripts } : {}) };
 }
 
 // pullThePlug: a promise. When it resolves, the agent is killed in the middle of its work.
@@ -61,6 +70,5 @@ export async function runAgent({ vendor, name, job, gate, token, pullThePlug, ra
   const code = await new Promise((r) => child.on('close', r));
   clearTimeout(timer); rmSync(dir, { recursive: true, force: true });
   if (raw) writeFileSync(raw, `${out}\n--- stderr ---\n${err}`);
-  const lines = out.split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
-  return { name, vendor, job, ...tidy(lines), seconds: Math.round((Date.now() - started) / 1000), killed, ok: killed || code === 0 };
+  return { name, vendor, job, ...tidy(out), seconds: Math.round((Date.now() - started) / 1000), killed, ok: killed || code === 0 };
 }

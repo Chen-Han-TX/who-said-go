@@ -81,3 +81,10 @@ export function replay(entries) {
     return { id: e.id, same, was: e.verdict, now: now.verdict };
   });
 }
+
+// A saved record holds the raw turns, the seals and the public keys. So a copy on disk can be checked
+// again from zero: no Meko, no network, and no trust in whoever saved it.
+export function fromSaved({ config, keys, head, turns, ...rest }) {
+  const { entries, forged, damage } = verifyTurns(turns, { person: config.person, keys }, head);
+  return { config, entries, ...build(entries, damage), forged, damage, replay: replay(entries), ...rest };
+}

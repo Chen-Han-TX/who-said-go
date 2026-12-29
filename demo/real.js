@@ -41,10 +41,10 @@ async function mayaAnswers() {
   }
 }
 async function save() {
-  const history = await w.book.history();
-  history.run = { kind: 'real', vendors, runs };
-  history.town = w.town.town;
-  writeFileSync(here('real/history.json'), JSON.stringify(history, null, 1));
+  const saved = await w.book.save();
+  saved.run = { kind: 'real', vendors, runs, notes: [] }; // notes: written by hand afterwards, see demo/real/history.json
+  saved.town = w.town.town;
+  writeFileSync(here('real/history.json'), JSON.stringify(saved, null, 1));
 }
 
 try {
@@ -82,4 +82,5 @@ try {
   await mayaAnswers();
   await save();
 } finally { w.close(); }
+await import('./pages.js');
 console.log(`\n${runs.length} runs. Bank: ${w.town.town.payments.map((p) => `${p.items} $${p.amount}`).join(', ')}`);

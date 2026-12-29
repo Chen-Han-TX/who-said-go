@@ -48,7 +48,11 @@ export class Gate {
     }
     let differences;
     try { differences = await this.differences(deed.action, tool, given); } catch (e) { return stop(e.message); }
-    if (differences.length) return stop(`This is not what ${deed.id} allows. ${differences.map((d) => `The ${d.part} allowed was "${d.allowed}", but really it is "${d.real}"`).join('. ')}.`, differences);
+    if (differences.length) {
+      // This bill will never fit this go. Close the go, so the money it held back is free again.
+      if (tool === 'pay' && given.bill === deed.action.bill) await this.book.fail(deed.id, 'The bill is for something else.', agent);
+      return stop(`This is not what ${deed.id} allows. ${differences.map((d) => `The ${d.part} allowed was "${d.allowed}", but really it is "${d.real}"`).join('. ')}.`, differences);
+    }
 
     try { await this.book.start(deed.id, agent); } catch (e) { return stop(e.message); }
     try {

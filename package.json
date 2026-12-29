@@ -10,7 +10,8 @@
   "scripts": {
     "test": "node --test test/read.test.js test/decide.test.js",
     "test:meko": "node --test --test-concurrency=1 test/meko.test.js test/gate.test.js",
-    "demo": "node demo/story.js",
-    "real": "node demo/real.js"
+    "demo": "node demo/fair.js",
+    "real": "node demo/real.js",
+    "pages": "node demo/pages.js"
   }
 }

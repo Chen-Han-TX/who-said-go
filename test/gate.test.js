@@ -40,6 +40,8 @@ test('says "paper cups", but the bill says balloons: stopped, and both are writt
   assert.equal(w.town.town.payments.length, 0);
   const [b] = (await w.book.history()).blocked;
   assert.deepEqual(b.differences.map((d) => d.part), ['what']);
+  // The dead go does not hold money back: $36 of other cups still fit into the $40.
+  assert.equal((await w.call('Otto', 'may_i', { ...cups, amount: 36, bill: 'C-2' })).answer, 'go');
 });
 
 test('a go for one bill does not pay another, and works once', async () => {
