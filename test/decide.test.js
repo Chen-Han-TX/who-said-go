@@ -209,3 +209,13 @@ test('a named recipient cannot be hidden in the description', () => {
   assert.notEqual(decide(said(POSTER), publish('poster library notice board', ''), AT).verdict, 'go');
   assert.notEqual(decide(said(POSTER), publish('poster', 'library notice board а'), AT).verdict, 'go');
 });
+
+test('yes always means allow, even for a partial ban', () => {
+  const d = decide(said(HALL, "Don't pay the hall deposit."), pay('Hillside Hall hire', 120, { day: '2027-01-16' }), AT);
+  assert.match(d.question, /May Otto/);
+});
+
+test('a named shop must be the payee', () => {
+  const record = said('Buy cups from Corner Shop for $20.');
+  assert.notEqual(decide(record, pay('Corner Shop cups', 18, { to: 'Another shop' }), AT).verdict, 'go');
+});

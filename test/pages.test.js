@@ -110,3 +110,10 @@ test('a missing receipt is not proof that nothing happened', () => {
   h.deeds.find((d) => d.state === 'done').state = 'started';
   assert.match(report(h), /Outcome unknown/);
 });
+
+test('a foreign seal cannot hide among valid entries', () => {
+  const saved = load('');
+  const turn = saved.turns.find((t) => t.seal);
+  saved.turns.push({ ...turn, seal: 'unknown' });
+  assert.ok(fromSaved(saved).damage);
+});

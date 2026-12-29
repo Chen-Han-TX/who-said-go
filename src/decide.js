@@ -45,7 +45,7 @@ function fit(rule, a, used, at) {
 
   const whatNeeds = rule.needs.filter((n) => n.role === 'what');
   const whereNeeds = rule.needs.filter((n) => n.role === 'where');
-  const place = ['publish', 'send', 'share'].includes(a.act) ? to : to.length ? to : everything;
+  const place = ['publish', 'send', 'share', 'pay'].includes(a.act) ? to : to.length ? to : everything;
   let named = 0;
   for (const n of whereNeeds) {
     if (n.either.some((p) => hasAll(p, place))) named++;
@@ -169,7 +169,7 @@ export function decide(record, a, at) {
   const soft = standing.at(-1);
   if (soft) {
     if (soft.r.effect === 'deny') {
-      return out('ask', 'ban', `This may be what ${soft.s.by} forbade: "${soft.s.words}"`, { sentence: soft.s.id, question: `You said: "${soft.s.words}" Does that also stop ${a.agent} from this: ${describe(a)}?` });
+      return out('ask', 'ban', `This may be what ${soft.s.by} forbade: "${soft.s.words}"`, { sentence: soft.s.id, question: `You said: "${soft.s.words}" May ${a.agent} still ${describe(a)}?` });
     }
     return out('ask', 'askfirst', `${soft.s.by} wants to be asked first: "${soft.s.words}"`, { sentence: soft.s.id, question: `May ${a.agent} ${describe(a)}?` });
   }

@@ -5,6 +5,7 @@ import { Book } from '../src/book.js';
 import { describe } from '../src/decide.js';
 import { page } from '../src/page.js';
 import { fromSaved } from '../src/record.js';
+import { compare } from '../src/tell.js';
 import { report } from '../src/report.js';
 
 const HELP = `Who Said Go: every action an agent takes leads back to a sentence you said.
@@ -121,7 +122,9 @@ const commands = {
     console.log(h.damage ? `Damage: ${h.damage}` : `${h.entries.length} entries match the supplied keys and last entry. Their source and completeness are unverified.`);
     for (const f of h.forged) console.log(`Not from ${h.config.person}, written under the name "${f.name}": "${f.words}"`);
     console.log(wrong.length ? `Different now: ${wrong.map((r) => r.id).join(', ')}` : `${h.replay.length} decisions run again: verdict, rule and sentence match using saved rules.`);
-    process.exitCode = h.damage || wrong.length ? 1 : 0;
+    const outside = compare(h);
+    if (outside) console.log(outside.allFit ? 'The supplied outside records match the receipts.' : 'The outside records do not match the receipts.');
+    process.exitCode = h.damage || wrong.length || outside?.allFit === false ? 1 : 0;
   },
   async report() {
     const file = rest[0] ?? (o.print ? 'whosaidgo-report.html' : 'whosaidgo.html');

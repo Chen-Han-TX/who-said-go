@@ -22,7 +22,7 @@ const SMALL = new Set(('a an the this that these those my our your their his her
   + 'anywhere everyone everybody').split(' '));
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-const DAY_WORDS = `(?:(?:(?:this |next )?(?:${DAYS.join('|')})(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?|\\d{1,2} (?:${MONTHS.join('|')})|(?:${MONTHS.join('|')}) \\d{1,2}|the \\d{1,2}(?:st|nd|rd|th)|today|tonight|tomorrow))(?:,? \\d{4})?\\b`;
+const DAY_WORDS = `(?:(?:this |next )?(?:${DAYS.join('|')})(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?|\\d{1,2} (?:${MONTHS.join('|')})|(?:${MONTHS.join('|')}) \\d{1,2}|the \\d{1,2}(?:st|nd|rd|th)|today|tonight|tomorrow)(?:,? \\d{4})?\\b`;
 
 const clean = (s) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
 export const stem = (w) => w.replace(/'s?$/, '').replace(/(?<=..)(?:ies)$/, 'y').replace(/(?<=...)(?<!s)s$/, '');
@@ -146,7 +146,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   const pointer = /\b(it|them|that|this|those|these)\b/.test(rest.replace(/\b(this|that|these|those) (?=[a-z])/g, ' '));
   const phrases = rest.split(/\b(on|to|at|in|from|with|for|into|onto)\b/);
   for (let i = 0; i < phrases.length; i += 2) {
-    const role = i > 0 && /^(on|to|at|in|into|onto)$/.test(phrases[i - 1]) ? 'where' : 'what';
+    const role = i > 0 && /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1]) ? 'where' : 'what';
     const either = phrases[i].split(/,|\band\b|\bor\b/).map(words).filter((p) => p.length);
     if (either.length) rule.needs.push({ role, either });
   }

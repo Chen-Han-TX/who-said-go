@@ -5,7 +5,7 @@ import { answerRules, decide } from './decide.js';
 // turns: [{ text, seal, shown, conversation }] in any order, as they come back from Meko.
 export function verifyTurns(turns, people, head) {
   const good = new Map(); const forged = [];
-  let damage = null;
+  let damage = null; let invalidSeal = false;
   if (!Number.isSafeInteger(head?.n) || head.n < 0 || typeof head.hash !== 'string') damage = 'Missing or invalid last entry reference.';
   if (!people.keys?.judge || !people.keys?.[people.person] || people.keys.judge === people.keys[people.person]) damage = 'Missing or repeated public key.';
   for (const turn of turns) {
@@ -16,6 +16,7 @@ export function verifyTurns(turns, people, head) {
       if (good.has(entry.n)) damage ??= `Entry ${entry.n} appears twice.`;
       good.set(entry.n, { entry, hash: hash(turn.text) });
     } else {
+      if (turn.seal || turn.text) invalidSeal = true;
       forged.push({ words: turn.shown, conversation: turn.conversation, name: turn.agent, at: turn.at });
     }
   }
@@ -29,6 +30,7 @@ export function verifyTurns(turns, people, head) {
   }
   if (entries.length < last) damage ??= `Entry ${entries.length + 1} of ${last} is missing from Meko.`;
   if (entries.length !== last || prev !== head?.hash) damage ??= 'The last entry does not match the saved reference.';
+  if (invalidSeal) damage ??= 'An entry has an invalid seal or does not match the words shown.';
   return { entries, forged, damage, tip: { n: last, hash: prev } };
 }
 

@@ -65,7 +65,7 @@ const speech = (s) => `<blockquote class="voice big">${marked(s)}</blockquote>`;
 function voiceStep(s, d, h, title) {
   const { person } = h.config;
   const back = h.sentences.find((x) => x.id === s.takenBack);
-  const how = s.answers ? `${person}'s answer to ${esc(d.agent)}'s question. It counts for exactly that one action.`
+  const how = s.answers ? `${esc(person)}'s answer to ${esc(d.agent)}'s question. It counts for exactly that one action.`
     : s.heardBy === d.agent ? `${esc(d.agent)} heard this and wrote it down, word for word.`
       : `${esc(s.heardBy)} heard this and wrote it down. ${esc(d.agent)} was not there, and found it in the shared record.`;
   return step(when(s.at), title, `${speech(s)}<p>${how}</p>${back && d.state === 'done' ? `<p>Taken back later, on ${when(back.at)}. When ${esc(d.agent)} acted, it still counted.</p>` : ''}`, 'person');
@@ -119,7 +119,7 @@ function trail(d, h) {
     if (sentence.answers) {
       const asked = h.deeds.find((x) => x.id === sentence.answers);
       steps.push(voiceStep(sentence, d, h, `The words behind it: ${esc(sentence.id)}`));
-      steps.push(step(when(asked.at), 'The question it answers', `<p>May ${esc(asked.agent)} ${esc(deedWords(asked.action))}?</p><p>See ${link(asked.id)}.</p>`));
+      if (asked) steps.push(step(when(asked.at), 'The question it answers', `<p>May ${esc(asked.agent)} ${esc(deedWords(asked.action))}?</p><p>See ${link(asked.id)}.</p>`));
     } else {
       steps.push(voiceStep(sentence, d, h, `The words behind it: ${esc(sentence.id)}`));
     }
