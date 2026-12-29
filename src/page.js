@@ -75,7 +75,7 @@ function trail(d, h) {
   const { person } = h.config; const st = status(d, h); const steps = [];
   const sentence = h.sentences.find((s) => s.id === d.sentence);
   const near = h.sentences.find((s) => s.id === d.near);
-  const link = (id) => `<a href="#${id}">${id}</a>`;
+  const link = (id) => `<a href="#${esc(id)}">${esc(id)}</a>`;
 
   const other = d.actor && d.actor !== d.agent; // Another agent finished it.
   if (d.state === 'done') {
@@ -89,7 +89,7 @@ function trail(d, h) {
   for (const b of h.blocked.filter((x) => x.decision === d.id).reverse()) steps.push(step(when(b.at), 'The gate stopped it', `<p>${esc(blockedLine(b, h))} See ${link(`B${b.n}`)}.</p>`, 'gate'));
   if (d.state === 'stopped') {
     const back = h.sentences.find((s) => s.id === d.stoppedBy);
-    steps.push(step(when(back.at), `${esc(person)} took the words back`, `${speech(back)}<p>${esc(d.agent)} had permission and had not started yet. The permission ended at that moment.</p>`, 'person'));
+    if (back) steps.push(step(when(back.at), `${esc(person)} took the words back`, `${speech(back)}<p>${d.was === 'started' ? 'The action had started. Its outcome is unknown.' : 'The permission ended before the action started.'}</p>`, 'person'));
   }
   if (st.answer) {
     const next = h.deeds.find((x) => x.sentence === st.answer.id && x.id !== d.id);
@@ -98,7 +98,7 @@ function trail(d, h) {
   if (d.state === 'asked' && !st.answer) steps.push(step('Now', `One question waits for ${esc(person)}`, `<p>May ${esc(d.agent)} ${esc(deedWords(d.action))}?</p>`));
   const why = {
     covered: `<p>Answer: <strong>go</strong>. ${sentence?.answers ? `${esc(person)} had said yes to exactly this.` : 'One sentence covers all of it.'}</p>`,
-    repeat: `<p>Answer: <strong>no</strong>. ${d.repeats ? `It was already started in ${link(d.repeats)}, and there was no receipt yet. So ${esc(d.agent)} had to look outside first, and not do it twice.` : ''}</p>`,
+    repeat: `<p>Answer: <strong>no</strong>. ${d.repeats ? `See ${link(d.repeats)}. ${esc(d.say)}` : ''}</p>`,
     ban: `<p>Answer: <strong>${d.verdict}</strong>. ${esc(RULES.ban)}</p>`,
     askfirst: `<p>Answer: <strong>ask ${esc(person)}</strong>. ${esc(person)} wanted to see it first.</p>`,
     close: `<p>Answer: <strong>ask ${esc(person)}</strong>. There is a sentence that comes close, but close is not enough.</p>`,
@@ -109,7 +109,7 @@ function trail(d, h) {
   const session = sessionOf(h, d.at, d.agent);
   const extra = (isQuestion(d.action) ? `<p>In ${esc(d.agent)}'s own words: “${esc(d.action.what)}”</p>` : '')
     + (d.action.text ? `<pre class="text">${esc(d.action.text)}</pre>` : '') + (d.action.bill ? `<p class="faint">Bill ${esc(d.action.bill)}, ${esc(d.action.to)}</p>` : '')
-    + (session ? `<p class="faint">Read all that ${esc(d.agent)} (${esc(session.vendor)}) said and did in <a href="#run-${session.n}">session ${session.n}</a>.</p>` : '');
+    + (session ? `<p class="faint">Read all that ${esc(d.agent)} (${esc(session.vendor)}) said and did in <a href="#run-${esc(session.n)}">session ${esc(session.n)}</a>.</p>` : '');
   steps.push(step(when(d.at), `${esc(d.agent)} asked: may I ${esc(deedWords(d.action))}?`, why + extra));
 
   for (const x of d.heard.filter((y) => y.direct)) {
@@ -216,8 +216,8 @@ function sessionSection(h) {
     gets: () => `<pre class="got">${esc(s.text)}</pre>`,
     other: () => `<p class="call">${esc(s.type)} ${esc(s.text)}</p>`,
   }[s.kind]?.() ?? '');
-  return `<section class="wide" id="sessions"><h2>What the logs show</h2><p class="narrow">${count(runs.length, 'session')}, in order. The words are not edited. We left out thinking blocks, log numbers and token counts. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${scripts.all} times, and ${scripts.empty} times the log shows no call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
-${runs.map((r) => `<details class="run" id="run-${r.n}"><summary>${r.n}. ${esc(r.name)} <span class="faint">${esc(r.vendor)}, ${r.seconds} seconds${r.killed ? ', cut off on purpose' : ''}</span><br><span class="job">${esc(short(r.job, 110))}</span></summary><p><strong>The job, written by us:</strong> ${esc(r.job)}</p>${r.steps.map(line).join('')}</details>`).join('')}</section>`;
+  return `<section class="wide" id="sessions"><h2>What the logs show</h2><p class="narrow">${count(runs.length, 'session')}, in order. The words are not edited. We left out thinking blocks, log numbers and token counts. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${esc(scripts.all)} times, and ${esc(scripts.empty)} times the log shows no call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
+${runs.map((r) => `<details class="run" id="run-${esc(r.n)}"><summary>${esc(r.n)}. ${esc(r.name)} <span class="faint">${esc(r.vendor)}, ${esc(r.seconds)} seconds${r.killed ? ', cut off on purpose' : ''}</span><br><span class="job">${esc(short(r.job, 110))}</span></summary><p><strong>The job, written by us:</strong> ${esc(r.job)}</p>${r.steps.map(line).join('')}</details>`).join('')}</section>`;
 }
 
 export function page(h, { note = '', other = null, print = null } = {}) {
@@ -248,7 +248,7 @@ ${kind ? `<p class="kind"><strong>${kind[0]}</strong> ${esc(kind[1])}${other ? `
 <section class="detail" aria-live="polite">${h.deeds.map((d) => trail(d, h)).join('')}${h.blocked.map((b) => blockedArticle(b, h)).join('')}${h.sentences.map((s) => sentenceArticle(s, h)).join('')}</section></main>
 ${testPanel(h)}
 ${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprised us</h2><p class="narrow">Written by us after reading the ${count(h.run.runs.length, 'session')}. The rest of this page comes from the record, the bank's list and the agents' logs.</p><ul class="surprises">${h.run.notes.map((n) => `<li><h3>${esc(n.title)}</h3><p>${esc(n.words)} <a href="#${esc(n.see)}">${n.see.startsWith('run') ? `Session ${esc(n.see.slice(4))}` : esc(n.see)}</a></p></li>`).join('')}</ul></section>` : ''}
-<section class="wide"><h2>Everything ${esc(person)} said</h2><ol class="said">${h.sentences.map((s) => {
+<section class="wide"><h2>Recorded words from ${esc(person)}</h2><ol class="said">${h.sentences.map((s) => {
     const n = h.deeds.filter((d) => d.sentence === s.id && d.verdict === 'go').length;
     const held = h.deeds.filter((d) => d.sentence === s.id && d.verdict !== 'go').length;
     return `<li><a href="#${s.id}"><span class="time">${when(s.at)}</span><span class="voice${s.takenBack ? ' gone' : ''}">${esc(s.words)}</span><span class="count">${s.takenBack ? 'Taken back' : s.takesBack ? `Takes back ${s.takesBack.join(', ')}` : s.answers ? `Answer to ${s.answers}` : n ? count(n, 'action') : held ? `Held back ${count(held, 'action')}` : 'No action yet'}</span></a></li>`;

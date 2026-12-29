@@ -33,7 +33,10 @@ export function deedWords(a, past, paid) {
 
 export const answerTo = (d, h) => h.sentences.find((s) => s.answers === d.id);
 
+export const pending = (d) => d.state === 'started' || (d.state === 'stopped' && d.was === 'started');
+
 export function status(d, h) {
+  if (pending(d)) return { kind: 'ask', text: 'Outcome unknown' };
   const answer = answerTo(d, h);
   if (d.state === 'asked') return answer ? { kind: answer.yes ? 'go' : 'no', text: `${h.config.person} said ${answer.yes ? 'yes' : 'no'}`, answer } : { kind: 'ask', text: `Waits for ${h.config.person}` };
   return {
@@ -44,6 +47,7 @@ export function status(d, h) {
 
 export function headline(d, h) {
   const { person } = h.config; const s = status(d, h);
+  if (pending(d)) return `Outcome unknown. Check outside before retrying ${d.id}.`;
   if (d.state === 'done') return `${d.agent} ${deedWords(d.action, true, d.paid)}, because ${person} said so.`;
   if (d.state === 'stopped') return `${d.agent} did not ${deedWords(d.action)}. ${person} took the words back in time.`;
   if (d.state === 'failed') return d.startedAt ? `${d.agent} tried to ${deedWords(d.action)}, and it did not work.` : `${d.agent} did not ${deedWords(d.action)}. The bill was for something else.`;

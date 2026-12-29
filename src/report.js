@@ -1,5 +1,5 @@
 // The short report: for someone who was not there and does not work with computers. Made only from the record, ready to print.
-import { answerTo, blockedLine, compare, count, dayName, deedWords, esc, isCopy, status, the, thing, time, usd, vendor, whatThisIs } from './tell.js';
+import { answerTo, blockedLine, compare, count, dayName, deedWords, esc, isCopy, pending, status, the, thing, time, usd, vendor, whatThisIs } from './tell.js';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -26,7 +26,8 @@ export function report(h) {
   const money = done.filter((d) => d.action.act === 'pay'); const texts = done.filter((d) => d.action.act !== 'pay');
   // A question that got a yes and was then done is one story, not two.
   const used = (d) => { const a = answerTo(d, h); return a?.yes && h.deeds.some((x) => x.sentence === a.id && x.state === 'done'); };
-  const not = h.deeds.filter((d) => d.state !== 'done' && !used(d));
+  const unknown = h.deeds.filter(pending);
+  const not = h.deeds.filter((d) => !pending(d) && d.state !== 'done' && !used(d));
   const total = money.reduce((t, d) => t + (d.paid ?? 0), 0);
   const outside = (d) => (books ? (books.rows.some((r) => r.deed === d && r.fits) ? 'Yes' : '<strong>No</strong>') : 'Not compared');
   const row = (d, cells) => `<tr><td class="id">${d.id}</td>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
@@ -38,13 +39,14 @@ export function report(h) {
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Report: what the AI agents did for ${esc(person)}</title><style>${CSS}</style></head><body><main>
 <h1>What the AI agents did for ${esc(person)}, and who allowed it</h1>
-<p class="sub">${esc(h.config.name.replace(/ \d+$/, ''))}. ${esc(days.length > 1 ? `${days[0]} to ${days.at(-1)}` : days[0])}, ${new Date(h.entries.at(-1).at).getUTCFullYear()}. Agents: ${esc(people)}. Times are UTC.</p>
+<p class="sub">${esc(h.config.name.replace(/ \d+$/, ''))}. ${esc(days.length > 1 ? `${days[0]} to ${days.at(-1)}` : days[0])}, ${h.entries.length ? new Date(h.entries.at(-1).at).getUTCFullYear() : 'No dated entries'}. Agents: ${esc(people)}. Times are UTC.</p>
 ${kind ? `<p class="kind"><strong>${kind[0]}</strong> ${esc(kind[1])}</p>` : ''}
 <h2>In short</h2>
-<p>The agents did ${count(done.length, 'thing')} and spent <strong>${usd(total)}</strong>. Each one rests on a sentence that ${esc(person)} said. ${count(not.length, 'request')} ended without an action. The reasons are below.${h.blocked.length ? ` ${count(h.blocked.length, 'time')}, an agent called a tool without the right permission, and the gate stopped it.` : ' No agent tried to act without permission.'}${books ? (books.allFit ? ' The bank and the other places outside show the same actions as this report.' : ' <strong>The places outside do not show the same actions as this report. Please look into this.</strong>') : ''}</p>
+<p>The agents did ${count(done.length, 'thing')} and spent <strong>${usd(total)}</strong>. Each one rests on a sentence that ${esc(person)} said. ${count(not.length, 'request')} have no completed action in this record. The reasons are below.${h.blocked.length ? ` ${count(h.blocked.length, 'time')}, an agent called a tool without the right permission, and the gate stopped it.` : ' The record shows no calls blocked by the gate.'}${books ? (books.allFit ? ' The bank and the other places outside show the same actions as this report.' : ' <strong>The places outside do not show the same actions as this report. Please look into this.</strong>') : ''}</p>
 ${money.length ? `<h2>Money</h2>${table(['', 'Paid', 'For', `${esc(person)}'s words that allowed it`, 'Bank agrees'], money.map((d) => row(d, [usd(d.paid ?? 0), `${esc(cap(thing(d.action)))}<br><small>${esc(d.action.to)}, bill ${esc(d.action.bill ?? 'none')}, by ${esc(d.agent)}</small>`, words(d), outside(d)])), `<tfoot><tr><td></td><td>${usd(total)}</td><td colspan="3">in total</td></tr></tfoot>`)}` : ''}
 ${resumed.map((d) => `<p>${d.id}: ${esc(d.agent)} paid, but no answer came back from the bank. ${esc(d.actor)} looked at the bank first and found the payment. It was not paid twice.</p>`).join('')}
 ${texts.length ? `<h2>Published and sent</h2>${table(['', 'What', `${esc(person)}'s words that allowed it`, 'Found outside'], texts.map((d) => row(d, [`${esc(cap(the(thing(d.action))))}, ${esc(d.action.to ?? '')}, by ${esc(d.agent)}${d.action.text ? `<br><small class="text">${esc(d.action.text.replace(/\n+/g, '\n'))}</small>` : ''}${d.notice ? `<br><strong>${esc(d.notice)}</strong>` : ''}`, words(d), outside(d)])))}` : ''}
+${unknown.length ? `<h2>Outcome unknown</h2><ul>${unknown.map((d) => `<li>${esc(d.id)}. ${esc(deedWords(d.action))}. Check outside before retrying.</li>`).join('')}</ul>` : ''}
 ${not.length ? `<h2>Not done</h2>${table(['', 'What an agent wanted', 'Why it did not happen'], not.map((d) => row(d, [`${esc(d.agent)} wanted to ${esc(deedWords(d.action))}${d.rule === 'repeat' ? ' again' : ''}.${status(d, h).answer?.yes ? ` <strong>${esc(person)} said yes, and nobody has used it.</strong>` : ''}`, whyNot(d, h)])))}` : ''}
 ${h.blocked.length || books?.refused.length ? `<h2>Stopped at the door</h2><ul>${h.blocked.map((b) => `<li>${esc(blockedLine(b, h))}</li>`).join('')}${(books?.refused ?? []).map((r) => `<li>${esc(r.from === 'unknown' ? 'Someone' : r.from)} went to the bank directly and tried to ${esc(r.tried)}${r.body?.bill ? ` bill ${esc(r.body.bill)}` : ''}. The bank refused. This comes from the bank's own list.</li>`).join('')}</ul>` : ''}
 <section class="keep"><h2>How this was checked</h2><ul>

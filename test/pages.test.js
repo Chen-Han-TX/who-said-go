@@ -96,3 +96,17 @@ test('untrusted words stay text in both reports', () => {
     assert.ok(!html.includes(words));
   }
 });
+
+test('agent links and session fields stay text', () => {
+  const h = fromSaved(load(''));
+  const tag = '"><img src=x onerror=alert(1)>';
+  h.deeds[0].action.after = [tag];
+  h.run.runs = [{ n: tag, name: 'Otto', vendor: 'script', seconds: tag, job: tag, steps: [] }];
+  assert.ok(!page(h).includes('<img src=x'));
+});
+
+test('a missing receipt is not proof that nothing happened', () => {
+  const h = fromSaved(load(''));
+  h.deeds.find((d) => d.state === 'done').state = 'started';
+  assert.match(report(h), /Outcome unknown/);
+});
