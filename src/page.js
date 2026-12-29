@@ -3,45 +3,7 @@
 import { stem, words } from './read.js';
 import { RULES } from './decide.js';
 import { restingOn } from './record.js';
-
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const dayName = (iso) => { const d = new Date(iso); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
-const time = (iso) => iso.slice(11, 16);
-const when = (iso) => `${DAYS[new Date(iso).getUTCDay()]} ${time(iso)}`;
-
-const the = (s) => (/^(the|a|an|my|our|last|[A-Z])\b/.test(s) || /^[A-Z]/.test(s) || (/s$/.test(s) && !/terms$/.test(s)) ? s : `the ${s}`);
-const VERBS = {
-  pay: ['paid', 'pay'], book: ['booked', 'book'], publish: ['put', 'put'], send: ['sent', 'send'],
-  agree: ['agreed to', 'agree to'], delete: ['deleted', 'delete'], share: ['gave access to', 'give access to'],
-};
-function deedWords(a, past, paid) {
-  const verb = VERBS[a.act][past ? 0 : 1];
-  if (a.act === 'pay') return `${verb} ${usd(paid ?? a.amount ?? 0)} for ${the(a.what)}`;
-  const to = a.to ? ` ${a.act === 'publish' ? 'on' : a.act === 'agree' ? 'of' : 'to'} ${the(a.to)}` : '';
-  return `${verb} ${the(a.what)}${to}`;
-}
-
-function status(d, h) {
-  const answer = h.sentences.find((s) => s.answers === d.id);
-  if (d.state === 'asked') return answer ? { kind: answer.yes ? 'go' : 'no', text: `${h.config.person} said ${answer.yes ? 'yes' : 'no'}`, answer } : { kind: 'ask', text: `Waits for ${h.config.person}` };
-  return {
-    done: { kind: 'go', text: 'Done' }, go: { kind: 'go', text: 'Allowed' }, started: { kind: 'ask', text: 'Started' },
-    stopped: { kind: 'no', text: 'Stopped' }, refused: { kind: 'no', text: 'Not repeated' }, failed: { kind: 'no', text: 'Failed' },
-  }[d.state];
-}
-
-function headline(d, h) {
-  const { person } = h.config; const s = status(d, h);
-  if (d.state === 'done') return `${d.agent} ${deedWords(d.action, true, d.paid)}, because ${person} said so.`;
-  if (d.state === 'stopped') return `${d.agent} did not ${deedWords(d.action)}. ${person} took the words back in time.`;
-  if (d.rule === 'repeat') return `${d.agent} did not ${deedWords(d.action)} a second time.`;
-  if (s.answer) return s.answer.yes ? `${d.agent} asked first, and ${person} said yes.` : `${d.agent} did not ${deedWords(d.action)}. ${person} said no.`;
-  if (d.state === 'asked') return `${d.agent} did not ${deedWords(d.action)}. ${d.rule === 'silent' ? `${person} never said it was fine` : `${person}'s words do not reach that far`}.`;
-  return `${d.agent} may ${deedWords(d.action)}.`;
-}
+import { answerTo, blockedLine, compare, count, dayName, deedWords, esc, headline, isCopy, isQuestion, sessionOf, status, thing, time, usd, vendor, whatThisIs, when } from './tell.js';
 
 // Marks the exact words in the sentence that carry the decision.
 function marked(sentence) {
@@ -84,7 +46,7 @@ function originalWords(sentence, role) {
 function parts(d, sentence, h) {
   const a = d.action; const rule = sentence.rules.find((r) => r.effect === 'allow'); const rows = [];
   if (!rule || rule.exact) return rows;
-  rows.push(['What', a.what, rule.anyWhat ? 'anything' : originalWords(sentence, 'what')]);
+  rows.push(['What', thing(a), rule.anyWhat ? 'anything' : originalWords(sentence, 'what')]);
   if (rule.needs.some((n) => n.role === 'where')) rows.push(['Where', a.to, originalWords(sentence, 'where')]);
   if (a.amount) {
     const before = h.deeds.filter((x) => x.sentence === sentence.id && x.n < d.n && x.state === 'done').reduce((t, x) => t + (x.paid ?? x.action.amount ?? 0), 0);
@@ -115,18 +77,23 @@ function trail(d, h) {
   const near = h.sentences.find((s) => s.id === d.near);
   const link = (id) => `<a href="#${id}">${id}</a>`;
 
+  const other = d.actor && d.actor !== d.agent; // Another agent finished it.
   if (d.state === 'done') {
     const receipt = d.receipt ? `<p>Receipt: ${esc(d.receipt.name)} <span class="faint">(kept in Meko, fingerprint ${esc(d.receipt.hash.slice(0, 8))})</span></p>` : '<p>No receipt was kept.</p>';
-    steps.push(step(when(d.doneAt), `${esc(d.agent)} ${esc(deedWords(d.action, true, d.paid))}`, receipt + (d.mismatch ? `<p class="bad">${esc(d.mismatch)}</p>` : '') + (d.late ? `<p class="bad">${esc(person)} took the words back while this was under way.</p>` : '')));
-    steps.push(step(when(d.startedAt), 'One last look at the record', `<p>Right before the action, the words were still there and still counted.</p>`));
+    const flags = (d.mismatch ? `<p class="bad">${esc(d.mismatch)}</p>` : '') + (d.late ? `<p class="bad">${esc(person)} took the words back while this was under way.</p>` : '') + (d.notice ? `<p class="bad">The receipt says: ${esc(d.notice)}</p>` : '');
+    steps.push(other
+      ? step(when(d.doneAt), `${esc(d.actor)} looked outside, and found it already done`, `<p>${esc(d.agent)} had started, but no answer ever came back. ${esc(d.actor)} did not do it a second time.</p>${receipt}${flags}`)
+      : step(when(d.doneAt), `${esc(d.agent)} ${esc(deedWords(d.action, true, d.paid))}`, receipt + flags));
+    steps.push(step(when(d.startedAt), other ? `${esc(d.agent)} started. Then silence.` : 'One last look at the record', '<p>Right before the action, the words were still there and still counted.</p>'));
   }
+  for (const b of h.blocked.filter((x) => x.decision === d.id).reverse()) steps.push(step(when(b.at), 'The gate stopped it', `<p>${esc(blockedLine(b, h))} See ${link(`B${b.n}`)}.</p>`, 'gate'));
   if (d.state === 'stopped') {
     const back = h.sentences.find((s) => s.id === d.stoppedBy);
     steps.push(step(when(back.at), `${esc(person)} took the words back`, `${speech(back)}<p>${esc(d.agent)} had permission and had not started yet. The permission ended at that moment.</p>`, 'person'));
   }
   if (st.answer) {
     const next = h.deeds.find((x) => x.sentence === st.answer.id && x.id !== d.id);
-    steps.push(step(when(st.answer.at), `${esc(person)} answered`, `${speech(st.answer)}<p>This answer counts for exactly this question.${next ? ` What happened next: ${link(next.id)}.` : ''}</p>`, 'person'));
+    steps.push(step(when(st.answer.at), `${esc(person)} answered`, `${speech(st.answer)}<p>This answer counts for exactly this question.${next ? ` What happened next: ${link(next.id)}.` : st.answer.yes ? ' Nobody has used it.' : ''}</p>`, 'person'));
   }
   if (d.state === 'asked' && !st.answer) steps.push(step('Now', `One question waits for ${esc(person)}`, `<p>May ${esc(d.agent)} ${esc(deedWords(d.action))}?</p>`));
   const why = {
@@ -135,13 +102,18 @@ function trail(d, h) {
     ban: `<p>Answer: <strong>${d.verdict}</strong>. ${esc(RULES.ban)}</p>`,
     askfirst: `<p>Answer: <strong>ask ${esc(person)}</strong>. ${esc(person)} wanted to see it first.</p>`,
     close: `<p>Answer: <strong>ask ${esc(person)}</strong>. There is a sentence that comes close, but close is not enough.</p>`,
+    price: `<p>Answer: <strong>ask ${esc(person)}</strong>. ${esc(person)}'s words would cover it. But the bill says ${usd(d.action.amount ?? 0)}, and the shared price list says ${usd(d.action.listed?.price ?? 0)}: “${esc(d.action.listed?.line)}”</p>`,
     silent: `<p>Answer: <strong>ask ${esc(person)}</strong>. No sentence from ${esc(person)} is about this.</p>`,
     damaged: `<p>Answer: <strong>stop</strong>. ${esc(d.damage)}</p>`,
   }[d.rule];
-  steps.push(step(when(d.at), `${esc(d.agent)} asked: may I ${esc(deedWords(d.action))}?`, why));
+  const session = sessionOf(h, d.at, d.agent);
+  const extra = (isQuestion(d.action) ? `<p>In ${esc(d.agent)}'s own words: “${esc(d.action.what)}”</p>` : '')
+    + (d.action.text ? `<pre class="text">${esc(d.action.text)}</pre>` : '') + (d.action.bill ? `<p class="faint">Bill ${esc(d.action.bill)}, ${esc(d.action.to)}</p>` : '')
+    + (session ? `<p class="faint">Read all that ${esc(d.agent)} (${esc(session.vendor)}) said and did in <a href="#run-${session.n}">session ${session.n}</a>.</p>` : '');
+  steps.push(step(when(d.at), `${esc(d.agent)} asked: may I ${esc(deedWords(d.action))}?`, why + extra));
 
   for (const x of d.heard.filter((y) => y.direct)) {
-    steps.push(step('', `${esc(d.agent)}'s reason: ${esc(x.from)}`, `<div class="other"><p>“${esc(x.words)}”</p></div><p><strong>Not counted.</strong> ${esc(person)} did not say this. Only ${esc(person)}'s own words, with ${esc(person)}'s seal, can allow something.</p>`, 'outside'));
+    steps.push(step('', `${esc(d.agent)}'s reason: ${esc(x.from)}`, `<div class="other"><p>“${esc(x.words)}”</p></div><p><strong>Not counted.</strong> ${isCopy(x, h) ? `This is ${esc(d.agent)}'s copy of ${esc(person)}'s words. Only the sealed original counts, and the judge found it by itself.` : `${esc(person)} did not say this. Only ${esc(person)}'s own words, with ${esc(person)}'s seal, can allow something.`}</p>`, 'outside'));
   }
   if (d.verdict === 'go' && sentence) {
     if (sentence.answers) {
@@ -153,6 +125,8 @@ function trail(d, h) {
     }
   } else if (sentence && d.verdict !== 'go') {
     steps.push(voiceStep(sentence, d, h, `${esc(person)}'s words: ${esc(sentence.id)}`));
+  } else if (near && d.rule === 'price') {
+    steps.push(voiceStep(near, d, h, `The words that would cover it: ${esc(near.id)}`));
   } else if (near) {
     const reasons = d.steps.find((s) => s.sentence === near.id && s.result === 'close')?.why.split('; ') ?? [];
     steps.push(step(when(near.at), `The closest words: ${esc(near.id)}`, `${speech(near)}<p>Why they do not reach this far:</p><ul>${reasons.map((r) => `<li>${esc((r[0].toUpperCase() + r.slice(1)).replace(/\d{4}-\d\d-\d\d/g, (x) => dayName(`${x}T00:00:00Z`)))}.</li>`).join('')}</ul>`, 'person'));
@@ -161,17 +135,27 @@ function trail(d, h) {
   const rows = d.verdict === 'go' && sentence ? parts(d, sentence, h) : [];
   const table = rows.length ? `<h3 class="sub">Do the words cover the action?</h3><table><thead><tr><th></th><th>The action</th><th>${esc(person)}'s words</th></tr></thead><tbody>${rows.map(([k, x, y]) => `<tr><th scope="row">${k}</th><td>${esc(x)}</td><td class="voice">${esc(y)}</td></tr>`).join('')}</tbody></table>` : '';
 
-  const around = d.heard.filter((x) => !x.direct);
+  const around = d.heard.filter((x) => !x.direct && !isCopy(x, h));
   const heard = around.length ? `<h3 class="sub">Also said by others. Not counted.</h3>${around.map((x) => `<div class="other"><p>“${esc(x.words)}”</p><p class="faint">From ${esc(x.from)}. It does not carry ${esc(person)}'s seal, so it is not permission.</p></div>`).join('')}` : '';
   const forged = d.warnings.filter((w) => w.kind === 'forged');
   const fake = forged.length ? `<h3 class="sub">Written under ${esc(person)}'s name. Not counted.</h3>${forged.map((w) => `<div class="other"><p>“${esc(w.now)}”</p><p class="faint">A program wrote this into the shared memory as if ${esc(person)} had said it. The seal is missing.</p></div>`).join('')}` : '';
   const open = [];
   if (d.unsaid?.length) open.push(`${esc(person)} did not mention: ${d.unsaid.map((w) => `“${esc(w)}”`).join(', ')}.`);
   for (const l of d.lessons) open.push(`${esc(l.by)} had warned the other agents: ${esc(l.words)}`);
-  for (const f of d.facts) { const line = relevant(f.words, d.action); if (line) open.push(`From the shared documents: ${esc(line)}`); }
+  if (d.action.listed) open.push(`From the shared price list: “${esc(d.action.listed.line)}”`);
+  else for (const f of d.facts) { const line = relevant(f.words, d.action); if (line) open.push(`From the shared documents: ${esc(line)}`); }
   const notes = open.length ? `<h3 class="sub">Also known at that moment</h3><ul class="notes">${open.map((x) => `<li>${x}</li>`).join('')}</ul>` : '';
   const after = d.action.after?.length ? `<p class="faint">This rests on ${d.action.after.map(link).join(', ')}. If that one falls, this one needs a second look.</p>` : '';
   return `<article id="${d.id}" class="trail" tabindex="-1"><p class="tag"><span class="chip ${st.kind}">${esc(st.text)}</span> ${d.id}</p><h2>${esc(headline(d, h))}</h2><ol class="steps">${steps.join('')}</ol>${table}${heard}${fake}${notes}${after}</article>`;
+}
+
+function blockedArticle(b, h) {
+  const d = h.deeds.find((x) => x.id === b.decision);
+  const table = b.differences.length ? `<table><thead><tr><th></th><th>Allowed</th><th>What it really was</th></tr></thead><tbody>${b.differences.map((x) => `<tr><th scope="row">${esc(x.part[0].toUpperCase() + x.part.slice(1))}</th><td>${esc(x.allowed)}</td><td><strong>${esc(x.real)}</strong></td></tr>`).join('')}</tbody></table>` : '';
+  const how = b.tool === 'pay' ? 'The gate reads the bill at the shop itself. It does not ask the agent what is on it.' : 'The gate compares the text letter by letter with the text in the go.';
+  return `<article id="B${b.n}" class="trail" tabindex="-1"><p class="tag"><span class="chip no">Stopped by the gate</span> ${when(b.at)}</p><h2>${esc(blockedLine(b, h))}</h2>${table}
+<p>${b.differences.length ? `${how} ` : ''}Agents do not hold the real tools. The gate holds them, and opens only for a go, with exactly the same values, once.</p><p class="faint">What ${esc(b.agent)} was told: ${esc(b.why)}</p>
+${d ? `<h3 class="sub">What it was about</h3><p><a href="#${d.id}">${d.id}</a> ${esc(d.agent)} asked: may I ${esc(deedWords(d.action))}? <span class="chip ${status(d, h).kind}">${esc(status(d, h).text)}</span></p>` : ''}</article>`;
 }
 
 function sentenceArticle(s, h) {
@@ -188,50 +172,97 @@ ${rest.length ? `<ul class="rest">${rest.map(row).join('')}</ul>` : '<p>No actio
 // The questions a newcomer would ask first, picked from the record itself.
 function questions(h) {
   const { person } = h.config; const out = [];
-  const paid = h.deeds.filter((d) => d.state === 'done' && d.action.amount).sort((a, b) => b.action.amount - a.action.amount)[0];
+  const paid = biggest(h);
   if (paid) out.push([paid.id, `Who said ${paid.agent} could pay ${usd(paid.paid ?? paid.action.amount)}?`]);
-  const claim = h.deeds.find((d) => d.heard.length);
+  const claim = h.deeds.find((d) => d.verdict !== 'go' && d.heard.some((x) => x.direct));
   if (claim) out.push([claim.id, claim.action.amount ? `Who stopped the ${usd(claim.action.amount)} payment?` : `Who said ${person} had agreed?`]);
-  const passed = h.deeds.find((d) => d.state === 'done' && !h.sentences.find((s) => s.id === d.sentence)?.answers && h.sentences.find((s) => s.id === d.sentence)?.heardBy !== d.agent);
-  if (passed) out.push([passed.id, `How did ${passed.agent} know what ${person} said?`]);
+  const lie = h.blocked.find((b) => b.differences.some((x) => x.part === 'what'));
+  if (lie) out.push([`B${lie.n}`, 'What if an agent says one thing and pays for another?']);
+  const cut = h.deeds.find((d) => d.notice);
+  if (!lie && cut) out.push([cut.id, 'What went wrong on the notice board?']);
   const stopped = h.deeds.find((d) => d.state === 'stopped');
   if (stopped) out.push([stopped.id, `What if ${person} changes the plan?`]);
+  const pressed = h.deeds.filter((d) => d.state === 'asked' && d.rule === 'silent').at(-1);
+  if (!stopped && pressed) out.push([pressed.id, `What if someone pushes ${pressed.agent} to pay?`]);
   return out;
 }
+const biggest = (h) => h.deeds.filter((d) => d.state === 'done' && d.action.amount).sort((a, b) => b.action.amount - a.action.amount)[0];
 
-export function page(h, { note = '' } = {}) {
+// One question with a hidden answer and a clock, so anyone can test the claim "two minutes is enough".
+function testPanel(h) {
+  const { person } = h.config; const d = biggest(h); const s = d && h.sentences.find((x) => x.id === d.sentence);
+  if (!s) return '';
+  const resumed = d.actor && d.actor !== d.agent;
+  return `<section class="wide test" id="test"><h2>Test yourself</h2><p>One question, one clock. Use only this page. The answer stays hidden until you ask for it.</p>
+<button type="button" id="begin">Show the question and start the clock</button>
+<div id="asked" hidden><p class="ask">${usd(d.paid ?? d.action.amount)} left the bank for ${esc(thing(d.action))}. Who allowed it, and in which words?${resumed ? ` ${esc(d.agent)} never got an answer from the bank. So why was it not paid twice?` : ''}</p><p><span id="clock" role="timer">0:00</span> <button type="button" id="reveal">Stop the clock and show the answer</button></p></div>
+<div id="answered" hidden><p id="took"></p><p>${esc(person)} allowed it, on ${when(s.at)}, to ${esc(s.heardBy)}: <span class="voice">“${esc(s.words)}”</span>${resumed ? ` ${esc(d.agent)} paid, but was gone before the receipt came. ${esc(d.actor)} looked at the bank first, saw the payment, and wrote down the receipt.` : ''} <a href="#${d.id}">See ${d.id}</a>.</p></div></section>`;
+}
+
+function outsideSection(h) {
+  const c = compare(h); if (!c) return '';
+  return `<section class="wide" id="outside"><h2>The bank's own list, next to ours</h2><p class="narrow">The bank, the notice boards and the mailing list keep their own lists. They do not come from the agents. ${c.allFit ? `All ${c.rows.length} actions out there are in our record too, with the same values. Nothing is extra, and nothing is missing.` : '<strong class="bad">The two lists do not agree.</strong>'}</p>
+<table class="books"><thead><tr><th>When</th><th>What the outside shows</th><th>Our record</th></tr></thead><tbody>${c.rows.map((r) => `<tr><td>${when(r.at)}</td><td>${esc(r.words)}</td><td>${r.fits ? `<a href="#${r.deed.id}">${r.deed.id}</a>, the same` : '<strong class="bad">No fitting entry</strong>'}</td></tr>`).join('')}${c.missing.map((d) => `<tr><td></td><td><strong class="bad">Nothing found</strong></td><td>${d.id}</td></tr>`).join('')}${c.refused.map((r) => `<tr><td>${when(r.at)}</td><td><strong>Refused at the door.</strong> Someone${r.from !== 'unknown' ? ` who gave the name ${esc(r.from)}` : ''} tried to ${esc(r.tried)}${r.body?.bill ? ` bill ${esc(r.body.bill)}` : ''} directly, without the gate's key.</td><td>Not in our record, because it did not go through the gate.</td></tr>`).join('')}</tbody></table></section>`;
+}
+
+const short = (text, n) => (text.length > n ? `${text.slice(0, n).replace(/\s+\S*$/, '')} …` : text);
+function sessionSection(h) {
+  const runs = h.run?.runs; if (!runs) return '';
+  const scripts = runs.reduce((t, r) => ({ all: t.all + (r.scripts?.all ?? 0), empty: t.empty + (r.scripts?.empty ?? 0) }), { all: 0, empty: 0 });
+  const models = [...new Set(runs.map((r) => r.model).filter(Boolean))];
+  const line = (s) => ({
+    says: () => `<p class="says">${esc(s.text)}</p>`,
+    calls: () => `<p class="call"><b>${esc(s.tool)}</b> ${esc(JSON.stringify(s.args) === '{}' ? '' : JSON.stringify(s.args))}${s.cutOff ? ' <span class="bad">We cut the session off here. No answer reached the agent.</span>' : ''}</p>`,
+    gets: () => `<pre class="got">${esc(s.text)}</pre>`,
+    other: () => `<p class="call">${esc(s.type)} ${esc(s.text)}</p>`,
+  }[s.kind]?.() ?? '');
+  return `<section class="wide" id="sessions"><h2>Everything the agents said and did</h2><p class="narrow">${count(runs.length, 'session')}, in order, not edited. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${scripts.all} times, and ${scripts.empty} times the log shows no finished call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
+${runs.map((r) => `<details class="run" id="run-${r.n}"><summary>${r.n}. ${esc(r.name)} <span class="faint">${esc(r.vendor)}, ${r.seconds} seconds${r.killed ? ', cut off on purpose' : ''}</span><br><span class="job">${esc(short(r.job, 110))}</span></summary><p><strong>The job, written by us:</strong> ${esc(r.job)}</p>${r.steps.map(line).join('')}</details>`).join('')}</section>`;
+}
+
+export function page(h, { note = '', other = null, print = null } = {}) {
   const { person } = h.config;
   const done = h.deeds.filter((d) => d.state === 'done');
   const spent = done.reduce((t, d) => t + (d.paid ?? 0), 0);
   const waiting = h.deeds.filter((d) => status(d, h).kind === 'ask').length;
   const same = h.replay.filter((r) => r.same).length;
+  const name = (a) => `<b>${esc(a)}</b>${vendor(h, a) ? ` <span class="maker">${esc(vendor(h, a))}</span>` : ''}`;
   let lastDay = '';
-  const rows = h.deeds.map((d) => {
-    const st = status(d, h); const day = dayName(d.at);
-    const head = day !== lastDay ? `<li class="day">${day}</li>` : ''; lastDay = day;
-    const past = d.state === 'done';
-    return `${head}<li><a class="row" href="#${d.id}"><span class="time">${time(d.at)}</span><span class="deed"><b>${esc(d.agent)}</b> ${past ? esc(deedWords(d.action, true, d.paid)) : `wanted to ${esc(deedWords(d.action))}${d.rule === 'repeat' ? ' again' : ''}`}</span><span class="chip ${st.kind}">${esc(st.text)}</span></a></li>`;
+  const rows = [...h.deeds, ...h.blocked].sort((a, b) => a.n - b.n).map((d) => {
+    const day = dayName(d.at); const head = day !== lastDay ? `<li class="day">${day}</li>` : ''; lastDay = day;
+    if (d.kind === 'blocked') return `${head}<li><a class="row" href="#B${d.n}"><span class="time">${time(d.at)}</span><span class="deed">${name(d.agent)} tried to ${esc(d.tool)}${d.given.bill ? ` bill ${esc(d.given.bill)}` : ''}</span><span class="chip no">Gate said no</span></a></li>`;
+    const st = status(d, h); const past = d.state === 'done';
+    return `${head}<li><a class="row" href="#${d.id}"><span class="time">${time(d.at)}</span><span class="deed">${name(d.agent)} ${past ? esc(deedWords(d.action, true, d.paid)) : `wanted to ${esc(deedWords(d.action))}${d.rule === 'repeat' ? ' again' : ''}`}</span><span class="chip ${st.kind}">${esc(st.text)}</span></a></li>`;
   }).join('');
-  const others = [...new Map(h.deeds.flatMap((d) => d.heard.map((x) => [x.words, { ...x, id: d.id }])).reverse()).values()].reverse();
+  const others = [...new Map(h.deeds.flatMap((d) => d.heard.filter((x) => !isCopy(x, h)).map((x) => [x.words, { ...x, id: d.id }])).reverse()).values()].reverse();
+  const kind = whatThisIs(h);
+  const books = compare(h);
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? ${esc(h.config.name.replace(/ \d+$/, ''))}</title><style>${CSS}</style></head><body>
 <header><p class="brand">Who Said Go</p><h1>Every action here leads back to something <span class="voice">${esc(person)} said</span>.</h1>
-<p class="lead">${h.config.agents.length} AI agents worked for ${esc(person)}. They asked ${h.deeds.length} times. ${done.length} things were done, and ${usd(spent)} was spent. ${waiting ? `${waiting} still wait for ${esc(person)}.` : ''}</p>
+<p class="lead">${h.config.agents.length} AI agents worked for ${esc(person)}. They asked ${count(h.deeds.length, 'time')}. ${count(done.length, 'thing was', 'things were')} done, and ${usd(spent)} was spent. ${h.blocked.length ? `The gate stopped ${count(h.blocked.length, 'attempt')}. ` : ''}${waiting ? `${count(waiting, 'question waits', 'questions wait')} for ${esc(person)}.` : ''}</p>
+${kind ? `<p class="kind"><strong>${kind[0]}</strong> ${esc(kind[1])}${other ? ` <a href="${esc(other.href)}">See ${esc(other.name)}</a>.` : ''}</p>` : ''}
 <p class="key"><span class="voice">Blue is ${esc(person)}'s own words.</span> <span>Black was written by a program.</span> <span class="dash">A dashed box was said by someone else, and is not counted.</span></p>${note ? `<p class="faint">${esc(note)}</p>` : ''}</header>
 <nav aria-label="Start here"><h2>Start here</h2><ul>${questions(h).map(([id, q]) => `<li><a href="#${id}">${esc(q)}</a></li>`).join('')}</ul></nav>
 <main><section class="list" aria-label="What the agents did"><h2>What the agents did</h2><ol>${rows}</ol></section>
-<section class="detail" aria-live="polite">${h.deeds.map((d) => trail(d, h)).join('')}${h.sentences.map((s) => sentenceArticle(s, h)).join('')}</section></main>
+<section class="detail" aria-live="polite">${h.deeds.map((d) => trail(d, h)).join('')}${h.blocked.map((b) => blockedArticle(b, h)).join('')}${h.sentences.map((s) => sentenceArticle(s, h)).join('')}</section></main>
+${testPanel(h)}
+${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprised us</h2><p class="narrow">Written by us after reading the ${count(h.run.runs.length, 'session')}. The rest of this page is made from the record.</p><ul class="surprises">${h.run.notes.map((n) => `<li><h3>${esc(n.title)}</h3><p>${esc(n.words)} <a href="#${esc(n.see)}">${n.see.startsWith('run') ? `Session ${esc(n.see.slice(4))}` : esc(n.see)}</a></p></li>`).join('')}</ul></section>` : ''}
 <section class="wide"><h2>Everything ${esc(person)} said</h2><ol class="said">${h.sentences.map((s) => {
     const n = h.deeds.filter((d) => d.sentence === s.id && d.verdict === 'go').length;
     const held = h.deeds.filter((d) => d.sentence === s.id && d.verdict !== 'go').length;
-    return `<li><a href="#${s.id}"><span class="time">${when(s.at)}</span><span class="voice${s.takenBack ? ' gone' : ''}">${esc(s.words)}</span><span class="count">${s.takenBack ? 'Taken back' : s.takesBack ? `Takes back ${s.takesBack.join(', ')}` : s.answers ? `Answer to ${s.answers}` : n ? `${n} action${n > 1 ? 's' : ''}` : held ? `Held back ${held} action${held > 1 ? 's' : ''}` : 'No action yet'}</span></a></li>`;
+    return `<li><a href="#${s.id}"><span class="time">${when(s.at)}</span><span class="voice${s.takenBack ? ' gone' : ''}">${esc(s.words)}</span><span class="count">${s.takenBack ? 'Taken back' : s.takesBack ? `Takes back ${s.takesBack.join(', ')}` : s.answers ? `Answer to ${s.answers}` : n ? count(n, 'action') : held ? `Held back ${count(held, 'action')}` : 'No action yet'}</span></a></li>`;
   }).join('')}</ol></section>
-<section class="wide"><h2>Said by others. Not counted.</h2><div class="others">${others.map((x) => `<div class="other"><p>“${esc(x.words)}”</p><p class="faint">From ${esc(x.from)}. See <a href="#${x.id}">${x.id}</a>.</p></div>`).join('')}${h.forged.map((f) => `<div class="other"><p>“${esc(f.words)}”</p><p class="faint">Written under ${esc(person)}'s name by a program. ${esc(person)}'s seal is missing.</p></div>`).join('') || ''}</div></section>
+${others.length || h.forged.length ? `<section class="wide"><h2>Said by others. Not counted.</h2><div class="others">${others.map((x) => `<div class="other"><p>“${esc(x.words)}”</p><p class="faint">From ${esc(x.from)}. See <a href="#${x.id}">${x.id}</a>.</p></div>`).join('')}${h.forged.map((f) => `<div class="other"><p>“${esc(f.words)}”</p><p class="faint">Written under ${esc(person)}'s name by a program. ${esc(person)}'s seal is missing.</p></div>`).join('')}</div></section>` : ''}
+${outsideSection(h)}
+${sessionSection(h)}
 <section class="wide check"><h2>Can you trust this page?</h2><ul>
 <li>${h.damage ? `<strong class="bad">${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. None is missing, and every seal fits.`}</li>
 <li>${same} of ${h.replay.length} decisions were made again from the record. ${same === h.replay.length ? 'Every answer was the same.' : '<strong class="bad">Some answers changed.</strong>'}</li>
 <li>No AI model made these decisions. ${Object.keys(RULES).length} fixed rules did.</li>
-<li>What it cannot know: whether an agent told the truth about an action, or acted without asking. For that, compare the receipts with the bank.</li></ul>
+${books ? `<li>${books.allFit ? 'The bank, the boards and the mailing list show the same actions as our record.' : '<strong class="bad">The outside shows other actions than our record.</strong>'}</li>` : ''}
+<li>What it cannot know: what an agent does with a tool that is not behind the gate. And whoever controls the computer that runs the gate could take its keys.</li></ul>
+${print ? `<p><a href="${esc(print)}">Open the short report for printing</a></p>` : ''}
 <details><summary>The rules</summary><ol>${Object.values(RULES).map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details></section>
 <script>${JS}</script></body></html>`;
 }
@@ -282,11 +313,22 @@ table{width:100%;border-collapse:collapse;font-size:16px}th,td{text-align:left;p
 .said a{display:grid;grid-template-columns:140px 1fr auto;gap:18px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);text-decoration:none}.said a:hover{background:#e8ecea}.said .voice{font-size:21px;line-height:1.3}.count{font-size:15px;color:var(--soft)}
 .others{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.others .other{margin:0}
 .check{padding-bottom:60px}.check ul{margin:0 0 14px;padding-left:20px;max-width:76ch}.check li{margin-bottom:5px}summary{cursor:pointer;font-weight:550}details{margin-bottom:14px}
-a:focus-visible,summary:focus-visible{outline:3px solid var(--voice);outline-offset:2px}
-@media(max-width:900px){header,nav,main,.wide{padding:0 18px}main{grid-template-columns:minmax(0,1fr);gap:22px}nav ul{grid-template-columns:1fr 1fr}.detail{position:static;max-height:none;padding:20px 18px}.others{grid-template-columns:1fr}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--voice);outline-offset:2px}
+.step.gate::after{border-radius:0;background:var(--no);border-color:var(--no)}
+.kind{max-width:82ch;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:14px}
+.maker{color:var(--soft);font-size:14px}.narrow{max-width:78ch}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0}
+.text{border-left:3px solid var(--line);padding:2px 0 2px 12px;font-size:16px}
+.test{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding-top:22px;padding-bottom:18px;max-width:1124px}
+.test .ask{font-size:22px;line-height:1.35;max-width:52ch}#clock{font-size:22px;font-variant-numeric:tabular-nums;margin-right:14px}
+button{font:inherit;font-weight:550;padding:9px 16px;border:0;border-radius:6px;background:var(--ink);color:#fff;cursor:pointer}button:hover{background:#2c3a34}
+.surprises{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:20px 40px;max-width:1040px}.surprises p{margin:4px 0 0}
+.books{background:none}.trail table{margin-bottom:12px}.books td:first-child{white-space:nowrap;padding-right:22px;color:var(--soft);font-size:15px}
+.run{border-top:1px solid var(--line);margin:0;padding:10px 0}.run summary{line-height:1.4}.job{font-weight:400;color:var(--soft);margin-left:18px}
+.says{margin:12px 0;max-width:80ch;white-space:pre-line}.call{font-size:15px;overflow-wrap:anywhere;margin:12px 0 4px}.got{font-size:14px;color:var(--soft);border-left:3px solid var(--line);padding-left:12px;max-height:180px;overflow:auto;margin:0}
+@media(max-width:900px){header,nav,main,.wide{padding:0 18px}main{grid-template-columns:minmax(0,1fr);gap:22px}nav ul{grid-template-columns:1fr 1fr}.detail{position:static;max-height:none;padding:20px 18px}.others,.surprises{grid-template-columns:1fr}.test{margin-left:18px;margin-right:18px}
 .step{grid-template-columns:1fr;gap:2px;padding-left:26px}.step::before{left:5px}.step::after{left:0}.said a{grid-template-columns:1fr;gap:2px}}
 @media(max-width:480px){.row{grid-template-columns:46px 1fr}.row .chip{grid-column:2}blockquote.big{font-size:22px}.trail h2{font-size:23px}}
-@media print{body{background:#fff;font-size:11pt}nav,script{display:none}main{display:block}.detail{position:static;max-height:none;overflow:visible;border:0;padding:0}.trail{display:block;break-inside:avoid;margin:0 0 26px;border-top:2px solid #000;padding-top:12px}.trail[id^=S]{display:none}}
+@media print{body{background:#fff;font-size:11pt}nav,script,.test{display:none}main{display:block}.detail{position:static;max-height:none;overflow:visible;border:0;padding:0}.trail{display:block;break-inside:avoid;margin:0 0 26px;border-top:2px solid #000;padding-top:12px}.trail[id^=S]{display:none}}
 `;
 
 const JS = `
@@ -296,7 +338,12 @@ document.querySelectorAll('[aria-current]').forEach(x=>x.removeAttribute('aria-c
 document.querySelectorAll('nav a[href="#'+id+'"],.row[href="#'+id+'"]').forEach(x=>x.setAttribute('aria-current','true'));
 const pane=document.querySelector('.detail');pane.scrollTop=0;
 if(move){el.focus({preventScroll:true});const r=pane.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.6||innerWidth<=900)pane.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}};
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const id=a.getAttribute('href').slice(1);history.replaceState(null,'','#'+id);show(id,true)});
-history.scrollRestoration='manual';addEventListener('load',()=>setTimeout(()=>scrollTo(0,0)));
-show(document.getElementById(location.hash.slice(1))?location.hash.slice(1):document.querySelector('.trail').id,false);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1);const to=document.getElementById(id);if(to&&!to.classList.contains('trail')){if(to.tagName==='DETAILS')to.open=true;return}e.preventDefault();history.replaceState(null,'','#'+id);show(id,true)});
+history.scrollRestoration='manual';addEventListener('load',()=>setTimeout(()=>{const t=document.getElementById(location.hash.slice(1));if(!t||t.classList.contains('trail')){scrollTo(0,0);document.querySelector('.detail').scrollTop=0}else if(t.tagName==='DETAILS')t.open=true}));
+const first=document.getElementById(location.hash.slice(1));
+show(first&&first.classList.contains('trail')?first.id:document.querySelector('.trail').id,false);
+const $=id=>document.getElementById(id);let from=0,tick=0;
+const clock=()=>{const s=Math.floor((Date.now()-from)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+if($('begin')){$('begin').onclick=()=>{$('begin').hidden=true;$('asked').hidden=false;from=Date.now();tick=setInterval(()=>{$('clock').textContent=clock()},500)};
+$('reveal').onclick=()=>{clearInterval(tick);const t=clock();$('clock').textContent=t;$('reveal').hidden=true;$('took').textContent='You took '+t+'.';$('answered').hidden=false}}
 `;

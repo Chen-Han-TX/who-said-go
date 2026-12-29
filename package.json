@@ -8,7 +8,7 @@
   "engines": { "node": ">=22.13" },
   "bin": { "whosaidgo": "bin/whosaidgo.js" },
   "scripts": {
-    "test": "node --test test/read.test.js test/decide.test.js",
+    "test": "node --test test/read.test.js test/decide.test.js test/pages.test.js",
     "test:meko": "node --test --test-concurrency=1 test/meko.test.js test/gate.test.js",
     "demo": "node demo/fair.js",
     "real": "node demo/real.js",

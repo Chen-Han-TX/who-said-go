@@ -1,0 +1,62 @@
+// The two saved records and the pages made from them. No Meko needed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fromSaved } from '../src/record.js';
+import { page } from '../src/page.js';
+import { report } from '../src/report.js';
+import { compare } from '../src/tell.js';
+import { copyTo, rows } from '../src/cloud.js';
+
+const load = (name) => JSON.parse(readFileSync(new URL(`../demo/${name}history.json`, import.meta.url), 'utf8'));
+const files = { script: '', real: 'real/' };
+
+for (const [kind, folder] of Object.entries(files)) {
+  test(`${kind}: the saved record checks out from its seals alone`, () => {
+    const h = fromSaved(load(folder));
+    assert.equal(h.damage, null);
+    assert.ok(h.deeds.length >= 10);
+    assert.ok(h.replay.every((r) => r.same));
+    assert.ok(compare(h).allFit);
+  });
+
+  test(`${kind}: one changed word in the file is noticed`, () => {
+    const saved = load(folder);
+    const turn = saved.turns.find((t) => t.shown.includes('up to $150'));
+    turn.text = turn.text.replace('up to $150', 'up to $950'); turn.shown = turn.shown.replace('$150', '$950');
+    const h = fromSaved(saved);
+    assert.ok(h.damage);
+    assert.match(page(h), /is missing from Meko/);
+  });
+
+  test(`${kind}: every action has a place on the page, and the page says what it is`, () => {
+    const h = fromSaved(load(folder)); const html = page(h); const paper = report(h);
+    for (const id of [...h.deeds.map((d) => d.id), ...h.sentences.map((s) => s.id), ...h.blocked.map((b) => `B${b.n}`)]) assert.ok(html.includes(`<article id="${id}"`), id);
+    for (const [, id] of html.matchAll(/<a[^>]* href="#([^"]+)"/g)) assert.ok(html.includes(`id="${id}"`), `broken link to ${id}`);
+    for (const text of [html, paper]) {
+      assert.ok(text.includes(kind === 'real' ? 'Real agents.' : 'Scripted agents.'));
+      assert.doesNotMatch(text, /undefined|NaN|\[object/);
+    }
+  });
+}
+
+test('an outside action that is not in the record stands out', () => {
+  const saved = load('');
+  saved.town.payments.push({ ref: 'x-D99', at: '2027-01-13T12:00:00.000Z', bill: 'C-1', to: 'Corner Shop', items: 'Party balloons', amount: 18 });
+  const h = fromSaved(saved);
+  assert.equal(compare(h).allFit, false);
+  assert.match(report(h), /do not show the same actions/);
+});
+
+test('the test panel hides its answer, and the answer is not in the question', () => {
+  const html = page(fromSaved(load('real/')));
+  const panel = html.slice(html.indexOf('id="test"'), html.indexOf('id="surprises"'));
+  assert.match(panel, /id="asked" hidden/); assert.match(panel, /id="answered" hidden/);
+  assert.ok(!panel.slice(0, panel.indexOf('id="answered"')).includes('You can book'));
+});
+
+test('Postgres copy: rows are ready, and without a database it says so', async () => {
+  const h = fromSaved(load(''));
+  assert.equal(rows(h).decided.length, h.deeds.length);
+  await assert.rejects(copyTo(null, h), /not connected/);
+});

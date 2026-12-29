@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { Book } from '../src/book.js';
 import { describe } from '../src/decide.js';
 import { page } from '../src/page.js';
+import { fromSaved } from '../src/record.js';
+import { report } from '../src/report.js';
 
 const HELP = `Who Said Go: every action an agent takes leads back to a sentence you said.
 
@@ -25,6 +27,9 @@ For anyone:
   trace [D1]                            from an action back to the sentence
   check                                 run every past decision again, look for damage
   report [page.html]                    the audit page, one file
+  report --print [report.html]          the short report, ready to print, for someone who was not there
+  save [history.json]                   a copy of the record, with every seal
+      Add --from history.json to trace, check or report: it reads the copy and needs no Meko.
   gate --outside <url>                  hold the real tools (key in WHOSAIDGO_OUTSIDE_KEY); prints one token per agent
   mcp                                   MCP server for one agent (stdio), needs WHOSAIDGO_GATE and WHOSAIDGO_TOKEN
 
@@ -33,8 +38,8 @@ Actions: pay, book, publish, send, agree, delete, share. The record book is in .
 
 const { values: o, positionals: [command, ...rest] } = parseArgs({
   allowPositionals: true,
-  options: Object.fromEntries(['dir', 'person', 'agents', 'name', 'agent', 'act', 'what', 'to', 'amount', 'day', 'after', 'heard', 'heard-from', 'heard-by', 'paid', 'receipt', 'outside', 'port'].map((k) => [k, { type: 'string' }])
-    .concat([['again', { type: 'boolean' }], ['json', { type: 'boolean' }], ['help', { type: 'boolean' }]])),
+  options: Object.fromEntries(['dir', 'person', 'agents', 'name', 'agent', 'act', 'what', 'to', 'amount', 'day', 'after', 'heard', 'heard-from', 'heard-by', 'paid', 'receipt', 'outside', 'port', 'from'].map((k) => [k, { type: 'string' }])
+    .concat([['again', { type: 'boolean' }], ['json', { type: 'boolean' }], ['print', { type: 'boolean' }], ['help', { type: 'boolean' }]])),
 });
 
 const number = (v, name) => {
@@ -72,6 +77,7 @@ function showVerdict(d) {
 }
 
 const book = new Book({ dir: o.dir });
+const history = async () => (o.from ? fromSaved(JSON.parse(readFileSync(o.from, 'utf8'))) : book.history());
 const action = () => ({ agent: o.agent, act: o.act, what: o.what, to: o.to, amount: number(o.amount, 'amount'), day: o.day, after: o.after?.split(','), again: o.again, because: o.heard ? [{ from: o['heard-from'] ?? 'someone', words: o.heard }] : [] });
 
 const commands = {
@@ -101,7 +107,7 @@ const commands = {
   async learn() { await book.learn({ agent: o.agent, words: rest.join(' ') }); return 'Every agent can see this now.'; },
   async 'add-document'() { const d = await book.addDocument(o.agent, rest[0]); return `${d.name} is in the shared knowledge.`; },
   async trace() {
-    const { deeds, sentences } = await book.history();
+    const { deeds, sentences } = await history();
     for (const d of rest[0] ? deeds.filter((x) => x.id === rest[0]) : deeds) {
       const s = sentences.find((x) => x.id === d.sentence);
       console.log(`${d.id}  ${d.state.toUpperCase()}  ${d.agent}: ${describe(d.action)}`);
@@ -110,14 +116,19 @@ const commands = {
     }
   },
   async check() {
-    const h = await book.history();
+    const h = await history();
     const wrong = h.replay.filter((r) => !r.same);
     console.log(h.damage ? `Damage: ${h.damage}` : `${h.entries.length} entries, no gap, every seal fits.`);
     for (const f of h.forged) console.log(`Not from ${h.config.person}, written under the name "${f.name}": "${f.words}"`);
     console.log(wrong.length ? `Different now: ${wrong.map((r) => r.id).join(', ')}` : `${h.replay.length} decisions run again: the same answer every time.`);
     process.exitCode = h.damage || wrong.length ? 1 : 0;
   },
-  async report() { const file = rest[0] ?? 'whosaidgo.html'; writeFileSync(file, page(await book.history())); return `Wrote ${file}`; },
+  async report() {
+    const file = rest[0] ?? (o.print ? 'whosaidgo-report.html' : 'whosaidgo.html');
+    writeFileSync(file, (o.print ? report : page)(await history()));
+    return `Wrote ${file}${o.print ? '. Open it and print, or save it as PDF.' : ''}`;
+  },
+  async save() { const file = rest[0] ?? 'whosaidgo.json'; writeFileSync(file, JSON.stringify(await book.save(), null, 1)); return `Wrote ${file}`; },
   async mcp() { const { serve } = await import('../src/mcp.js'); await serve({ gate: process.env.WHOSAIDGO_GATE, token: process.env.WHOSAIDGO_TOKEN }); },
   async gate() {
     const { Gate, agentTokens, serveGate } = await import('../src/gate.js');
@@ -135,7 +146,7 @@ function tookBack(s) {
 
 if (o.help || !commands[command]) { console.log(HELP); process.exit(command && !o.help ? 2 : 0); }
 try {
-  if (!book.config && !['init', 'mcp'].includes(command)) throw new Error('No record book here yet. Start with: whosaidgo init --person Maya --agents Iris,Otto');
+  if (!book.config && !['init', 'mcp'].includes(command) && !(o.from && ['trace', 'check', 'report'].includes(command))) throw new Error('No record book here yet. Start with: whosaidgo init --person Maya --agents Iris,Otto');
   const text = await commands[command]();
   if (text) console.log(text);
 } catch (error) {
