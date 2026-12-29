@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { x = clamp(x); return x * x * x * (x * (6 * x - 15) + 10); };
 const mix = (a, b, k) => a + (b - a) * k;
-const VIEW = { w: 1920, h: 930 }, PAGE = { real: 1180, script: 1180, slim: 760, scriptslim: 760 }; // slim: the same page in a narrow window, so the small print gets big
+const VIEW = { w: 1920, h: 930 }, PAGE = { real: 1180, slim: 760, log: 560, script: 760 }; // the same pages in narrower windows, so the small print gets big
 
 // Time inside the pages is film time, so the green boxes fill at the same speed in every render.
 let now = -99; const timers = [];
@@ -53,7 +53,7 @@ for (let i = 0; i < 200 && doc('real').getElementById('sealsay').className !== '
 timers.length = 0; now = 0;
 
 function where(key, t, from) { // the part of the page the camera wants
-  const b = box(key.f, key.on), drift = 1 - .007 * clamp(t - from, 0, 12), w = PAGE[key.f] < 1000 ? Math.max(748, key.w * drift) : key.w * drift, h = w * VIEW.h / VIEW.w;
+  const b = box(key.f, key.on), drift = 1 - .007 * clamp(t - from, 0, 12), w = PAGE[key.f] < 1000 ? Math.max(PAGE[key.f] - 12, key.w * drift) : key.w * drift, h = w * VIEW.h / VIEW.w;
   const cx = key.left ? b.x - key.left + w / 2 : b.x + b.w / 2;
   const page = PAGE[key.f];
   return { x: w >= page ? page / 2 - w / 2 : clamp(cx - w / 2, 0, page - w), y: Math.max(0, b.y + b.h * (key.part ?? .5) - h * (key.at ?? .48)), w };
@@ -74,13 +74,20 @@ window.tick = async (t) => {
   const card = shot.card?.find((c) => t >= c.from && t < c.to);
   for (const id of ['lost', 'share', 'last']) $(id).style.display = card?.id === id ? 'block' : 'none';
   if (card) draw[card.id](t - card.from, card, t);
-  $('label').style.display = shot.label && !card ? 'block' : 'none';
-  $('spot').style.opacity = $('pointer').style.opacity = $('ring').style.opacity = 0;
+  $('label').style.display = shot.label ? 'grid' : 'none'; $('band').style.paddingLeft = shot.label ? '340px' : ''; $('band').style.paddingRight = shot.label ? '40px' : '';
+  const who = !card && shot.tags?.find((x) => t >= x.from && t < x.to); $('tag').style.display = who ? 'block' : 'none'; if (who) $('tag').textContent = who.text;
+  $('mark').style.opacity = $('spot').style.opacity = $('pointer').style.opacity = $('ring').style.opacity = 0;
   if (!card) {
     const c = camera(shot, t), z = VIEW.w / c.w, at = (b, pad = 0) => ({ x: (b.x - c.x) * z - pad, y: (b.y - c.y) * z - pad, w: b.w * z + 2 * pad, h: b.h * z + 2 * pad });
     for (const [n, f] of Object.entries(frames)) { f.style.visibility = n === c.f ? 'visible' : 'hidden'; if (n === c.f) f.style.transform = `scale(${z}) translate(${-c.x}px,${-c.y}px)`; }
     const s = shot.spots?.find((x) => t >= x.from - .3 && t < x.to);
     if (s) { const r = at(box(s.f, s.on), 14); Object.assign($('spot').style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', opacity: Math.min(ease((t - s.from + .3) / .4), ease((s.to - t) / .25)) }); }
+    const m = shot.marks?.find((x) => t >= x.from);
+    if (m) { // a red ring around one word in the box you can type in
+      const el = find(m.f, m.on), css = frames[m.f].contentWindow.getComputedStyle(el), pen = document.createElement('canvas').getContext('2d'); pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+      const i = el.value.indexOf(m.word), b = box(m.f, m.on), x = b.x + parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth) + pen.measureText(el.value.slice(0, i)).width, r = at({ x, y: b.y + 7, w: pen.measureText(m.word).width, h: b.h - 14 }, 6), k = ease((t - m.from) / .25);
+      if (i >= 0) Object.assign($('mark').style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', opacity: k, transform: `scale(${1.5 - .5 * k})` });
+    }
     const mine = clicks.filter((k) => k.t > shot.start && k.t < shot.end), k = mine.find((x) => t < x.t + .9 && t > x.t - 1.5);
     if (k) {
       const r = at(box(k.f, k.on)), tx = r.x + Math.min(r.w * .5, 260), ty = r.y + r.h * .6, e = ease((t - k.t + 1.3) / 1.1);

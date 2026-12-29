@@ -53,7 +53,7 @@ export function cards({ $, clamp, ease, mix }) {
       deeds.forEach((_, i) => pop(lost(`q${i}`), (ask - .1 - i * .35) / .45));
     },
     share(t, c, now) {
-      const [a, b, m, w, r] = c.marks.map((x) => now - x);
+      const [a, b, m, w, g, r] = c.marks.map((x) => now - x);
       agents.forEach((_, i) => { pop(share(`a${i}`), i ? (a + .1 - i * .3) / .45 : 1); pop(share(`v${i}`), (b - (i < 2 ? 0 : 1.1)) / .4, 0); });
       [0, 1, 2].forEach((i) => { const k = b - 2.1 - i * .2; pop(share(`no${i}`), k / .4 * (1 - clamp((m - .2) / .4)), 0); });
       [0, 1, 2, 3].forEach((i) => pop(share(`j${i}`), (a - .3 - i * .35) / .4)); share('jobs').style.opacity = 1 - ease((m + .6) / .4);
@@ -64,7 +64,8 @@ export function cards({ $, clamp, ease, mix }) {
       agents.forEach((_, i) => travel(`p${i}`, i, (m - 1.2 - i * .3) / 1.5));
       // One lesson goes from Iris (Codex) into Meko, and from there to Pip (Claude).
       const k = (w - 1.7) / 1.5; travel('lesson', k < 1.1 ? 2 : 1, k < 1.1 ? k : 1 - (k - 1.1));
-      pop(share('out'), (r + .1) / .5); trace(share('go'), (r + .1) / .7); pop(share('real'), (r - .1) / .4); pop(share('made'), (r - 1.4) / .4);
+      pop(share('out'), (g - .7) / .5); trace(share('go'), (g - .6) / .7);
+      share('gate').style.transformOrigin = '840px 440px'; if (g > 0) share('gate').style.transform = `scale(${1 + .09 * Math.sin(Math.PI * clamp(g / .7))})`; pop(share('real'), (r - .1) / .4); pop(share('made'), (r - 1.4) / .4);
       const z = 1 + .012 * clamp(t / 22); $('share').firstElementChild.style.transform = `scale(${z})`;
     },
     last(t) {

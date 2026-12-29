@@ -34,11 +34,11 @@ const shot = async (quality) => Buffer.from((await send('Page.captureScreenshot'
 
 const loud = (f, af = 'anull') => { const s = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', f, '-af', `${af},ebur128=peak=true`, '-f', 'null', '-']).stderr.toString().split('Summary:').pop(); return { I: +s.match(/I:\s+(-?[\d.]+)/)[1], TP: +s.match(/Peak:\s+(-?[\d.]+)/)[1] }; };
 function sound(cues, clicks, total) {
-  const keys = [...new Set(cues.map((c) => c.key))].filter((k) => real[k]), args = keys.flatMap((k) => ['-i', `${here}/voice/${k}.wav`]);
-  const voice = keys.map((k, i) => `[${i}:a]aresample=48000,adelay=${Math.round(cues.find((c) => c.key === k).start * 1000)}:all=1[v${i}]`);
+  const said = cues.filter((c) => real[c.key]), args = said.flatMap((c) => ['-i', `${here}/voice/${c.key}.wav`]);
+  const voice = said.map((c, i) => `[${i}:a]atrim=${c.from}:${c.to},asetpts=PTS-STARTPTS,afade=t=in:d=0.01,afade=t=out:st=${(c.to - c.from - .03).toFixed(3)}:d=0.03,aresample=48000,adelay=${Math.round(c.start * 1000)}:all=1[v${i}]`);
   // A soft tick for each click on screen, made here.
   const ticks = clicks.map((t, i) => `aevalsrc='0.10*sin(2*PI*1500*t)*exp(-170*t)+0.07*sin(2*PI*420*t)*exp(-90*t)':d=0.08:s=48000,adelay=${Math.round(t * 1000)}:all=1[k${i}]`);
-  ff(...args, '-filter_complex', `${[...voice, ...ticks].join(';')};${keys.map((_, i) => `[v${i}]`).join('')}${clicks.map((_, i) => `[k${i}]`).join('')}amix=inputs=${keys.length + clicks.length}:normalize=0,highpass=f=70,apad,atrim=0:${total}[o]`, '-map', '[o]', '-ac', '2', `${tmp}/v.wav`);
+  ff(...args, '-filter_complex', `${[...voice, ...ticks].join(';')};${said.map((_, i) => `[v${i}]`).join('')}${clicks.map((_, i) => `[k${i}]`).join('')}amix=inputs=${said.length + clicks.length}:normalize=0,highpass=f=70,apad,atrim=0:${total}[o]`, '-map', '[o]', '-ac', '2', `${tmp}/v.wav`);
   return `volume=${(-16 - loud(`${tmp}/v.wav`).I).toFixed(2)}dB,alimiter=limit=0.79:attack=3:release=80:level=false`;
 }
 let code = 0;
