@@ -16,6 +16,8 @@ Nothing to install. Get this folder (clone it, or download the zip) and open the
 | Audit page | `demo/real/audit.html` | `demo/audit.html` |
 | Short report, ready to print | `demo/real/report.html` | `demo/report.html` |
 
+The scripted story also ran on Meko Cloud: `demo/cloud/audit.html`.
+
 Press **Check all seals** on the audit page, then change one word. We tried this in Chrome and in the Firefox and WebKit engines.
 
 We ran the real story twice, and kept both. `demo/real-1/` is the first run, with older and looser rules.
@@ -41,7 +43,7 @@ WHOSAIDGO_PG_URL=postgresql://user:password@host:5432/db \
   node bin/whosaidgo.js postgres --from demo/real/history.json
 ```
 
-The last line needs a Postgres of your own. It creates one schema there, `whosaidgo`. The tables are in `sql/schema.sql`. We ran them on PGlite and on PostgreSQL 17, not on YugabyteDB or Meko Cloud yet.
+The last line needs a Postgres of your own. It creates one schema there, `whosaidgo`. The tables are in `sql/schema.sql`. We ran them on PGlite and on PostgreSQL 17, not on YugabyteDB or in a Meko Cloud database yet. [Why](MEKO.md#a-postgres-in-the-datapack-amp-not-possible-for-this-account-today).
 
 ## Run it with Meko
 
@@ -58,6 +60,19 @@ scripts/meko.sh stop
 ```
 
 `npm run real` passes all settings on the command line. It does not change your Claude or Codex settings.
+
+### Or with Meko Cloud
+
+You need your own account at [cloud.mekodata.ai](https://cloud.mekodata.ai) and an API key (Settings, API Keys). Nothing to install but Node. It uses one datapack and about 40 conversation turns of the free allowance, which never comes back.
+
+```sh
+export WHOSAIDGO_MEKO_URL=https://mcp.mekodata.ai/mcp WHOSAIDGO_MEKO_TOKEN=mko_tkn_...
+npm run demo:cloud          # plays the scripted story in your datapack, about 8 minutes
+npm run check:cloud         # reads it back from the cloud and checks it; changes nothing, costs nothing
+npm run test:cloud          # optional: 4 tests, 8 more turns, one more datapack (deleted at the end)
+```
+
+What we ran there, and what differs: [MEKO.md](MEKO.md#meko-cloud-what-we-ran).
 
 ## Use it
 
