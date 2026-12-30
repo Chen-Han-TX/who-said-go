@@ -2,15 +2,7 @@
 // It is narrow on purpose: when a sentence is not clear, the result is "unclear", and unclear never allows anything.
 // Words that stop things are the other way round: they are read widely. "Hold off" and "it is cancelled" put earlier permissions on hold.
 
-const ACTS = {
-  pay: ['pay', 'spend', 'buy', 'purchase', 'order'],
-  book: ['book', 'reserve', 'hire', 'rent'],
-  publish: ['post', 'publish', 'upload', 'pin', 'announce'],
-  send: ['send', 'email', 'e-mail', 'mail', 'message', 'text', 'write'],
-  agree: ['agree', 'accept', 'sign', 'consent'],
-  delete: ['delete', 'erase', 'remove', 'cancel'],
-  share: ['share', 'invite', 'grant'],
-};
+import { ACTS, instructions } from './english.js';
 const ACT_OF = new Map(Object.entries(ACTS).flatMap(([act, words]) => words.map((w) => [w, act])));
 export const ACT_NAMES = Object.keys(ACTS);
 
@@ -131,6 +123,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   for (const [i, w] of all.entries()) {
     // After "the" or "my" it is a noun: "delete the post" does not allow posting.
     if (/^(the|a|an|this|that|my|our|your|their|each|any|no|every|last)$/.test(all[i - 1] ?? '')) continue;
+    if (verbs.length && !/^(?:and|or|then|to)$/.test(all[i - 1])) continue;
     const act = ACT_OF.get(w) ?? ACT_OF.get(w.replace(/(ing|ed|s)$/, ''));
     if (act) verbs.push(i);
     if (act && !rule.acts.includes(act)) { rule.acts.push(act); rest = rest.replace(new RegExp(`\\b${w}\\b`), ' '); }
@@ -146,7 +139,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if (has(/\b(forget (what i said|about|the)|i take (that |it )?back|changed my mind|no longer)\b/)) rule.effect = 'takeback';
   else if (/\?["']?$/.test(clause)) rule.why = 'it is a question';
   else if (has(/\b(said|says|wrote|told me|according to)\b/)) rule.why = "it repeats someone else's words";
-  else if (has(/\b(maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
+  else if (has(/\b(wish|joking|joke|kidding|haha|lol|why not|imagine|suppose|i'd|we'd|maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
   else if (beforeSeen && (allow || deny || rule.acts.length)) rule.effect = 'askfirst';
   else if (/\b(if|unless|as long as|once|when|provided)\b/.test(rest)) rule.why = 'it has a condition I cannot check';
   else if (deny) rule.effect = 'deny';
@@ -202,11 +195,13 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   // What it is about. Every phrase must match; inside a phrase, "cups and napkins" means either.
   rule.any = has(/\b(anything|everything|whatever|any|all)\b/);
   const pointer = /\b(it|them|that|this|those|these)\b/.test(rest.replace(/\b(this|that|these|those) (?=[a-z])/g, ' '));
-  const phrases = rest.split(/\b(on|to|at|in|from|with|for|into|onto)\b/);
+  const phrases = rest.split(/(?<!-)\b(on|to|at|in|from|with|for|into|onto)\b(?!-)/);
   for (let i = 0; i < phrases.length; i += 2) {
     // "Spend up to $50 on cups": after "spend", the first "on" names the thing, not a place. So it does after "hold off".
     const thing = phrases[i - 1] === 'on' && (rule.effect === 'hold' || (/\b(spend|spending)\b/.test(clause) && !rule.needs.length));
-    const role = i > 0 && !thing && /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1]) ? 'where' : 'what';
+    const destination = /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1])
+      || (phrases[i - 1] === 'with' && rule.acts.some((a) => ['share', 'agree', 'book'].includes(a)));
+    const role = i > 0 && !thing && destination ? 'where' : 'what';
     const either = phrases[i].split(/,|\band\b|\bor\b/).map(words).filter((p) => p.length);
     if (either.length) rule.needs.push({ role, either });
   }
@@ -238,7 +233,7 @@ export function read(text, context) {
     return [{ effect: 'unclear', acts: [], needs: [], why: 'quoted words, unsupported characters or currency' }];
   }
   const rules = [];
-  for (const clause of clauses(text)) {
+  for (const clause of clauses(text).flatMap(instructions)) {
     if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)[.!]*$/.test(clause)) continue;
     const rule = readClause(clause, context);
     // "Cancel the cups" may mean an order that exists, or a permission. It does the first and holds the second.

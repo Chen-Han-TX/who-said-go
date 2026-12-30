@@ -397,3 +397,33 @@ test('a follow-up can point back even without a single word from the request', (
     }
   }
 });
+
+test('commands keep the right action, object and destination through ordinary wording', () => {
+  for (const [line, act, what, where, amount] of [
+    ['Could you please pay Maple Studio $40 for the copies? Thanks!', 'pay', 'copies', 'Maple Studio', 40],
+    ['Yeah, pick up jam and tea from Clover, max $9 each.', 'pay', 'tea', 'Clover', 9],
+    ['Okay, put the new hours up on HillBoard whenever you have a minute.', 'publish', 'new hours', 'HillBoard'],
+    ['Shoot the agenda over to Lane so she can log it.', 'send', 'agenda', 'Lane'],
+    ['Reserve two rooms at Hillside.', 'book', 'two rooms', 'Hillside'],
+    ['Take down the winter post from HillBoard.', 'delete', 'winter post', 'HillBoard'],
+    ['Sign off on the roof estimate with Glen, terms look good.', 'agree', 'roof estimate', 'Glen'],
+    ['Give Glen access to the plans.', 'share', 'plans', 'Glen'],
+    ['Send the receipt to Max and publish the hours on HillBoard.', 'publish', 'hours', 'HillBoard'],
+  ]) {
+    const request = { act, what, where, amount };
+    const verdict = (changes) => tryRequest([line], { ...request, ...changes }, AT).decision.verdict;
+    assert.equal(verdict(), 'go', line);
+    for (const change of [{ what: 'private files' }, { where: 'Another place' }, { amount: (amount ?? 0) + 0.01 }]) {
+      assert.notEqual(verdict(change), 'go', line + JSON.stringify(change));
+    }
+  }
+});
+
+test('a reason, conditional or joke cannot turn a request into a wider one', () => {
+  const note = { act: 'send', what: 'minutes', where: 'Jo' };
+  for (const line of ['I wish you could send the minutes to Jo.', 'Please send the minutes to Jo, just kidding.',
+    'Send the minutes to Jo so she can file them if Lee agrees.', 'Send the minutes to Jo and delete the notes if Lee approves.',
+    "Don't send the minutes to Jo and publish the notes on HillBoard.", 'Send the notes to Lee and publish the minutes on HillBoard.']) {
+    assert.notEqual(tryRequest([line], note, AT).decision.verdict, 'go', line);
+  }
+});

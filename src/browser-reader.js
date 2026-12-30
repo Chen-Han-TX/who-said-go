@@ -1,4 +1,4 @@
-// A self-contained copy of the two pure modules. Keep their local names separate.
+// A self-contained copy of the pure modules. Keep their local names separate.
 // No module fetches (the audit page also runs directly from a file).
 import { readFileSync } from 'node:fs';
 
@@ -6,7 +6,8 @@ const source = (name) => readFileSync(new URL(name, import.meta.url), 'utf8').re
 const judge = source('decide.js').replace(/^import (\{.*\}) from '\.\/read\.js';$/m, 'const $1 = reader;');
 export const READER_JS = `(() => {
   const reader = (() => {
-    ${source('read.js')}
+    ${source('english.js')}
+    ${source('read.js').replace(/^import .* from '\.\/english\.js';$/m, '')}
     return { ACT_NAMES, read, words, stem, inWords, mentionsMoney };
   })();
   ${judge}

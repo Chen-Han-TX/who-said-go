@@ -228,7 +228,7 @@ Payment awaits Maya’s approval under D14.</p></details></section>
 <li>All 38 signed entries match the keys, order and last entry supplied with this file. <a href="#sealbox">Check it yourself</a>.</li>
 <li><strong>What the seals can't show:</strong> whether the whole file was swapped for another one, keys included, or for an older copy. For that, compare the fingerprint of the last entry with one you got earlier, such as on the printed report: <span class="print">18c7 c2df babd 98c1 f1b5 ff5a ea0e fd1d</span></li>
 <li>All 14 decisions come out the same when the rules run again: same answer, same rule, same sentence. This uses the reading of Maya's sentences that was saved and sealed with them. It does not prove that the reading was right.</li>
-<li>Today's code also reads all 4 of Maya's own sentences the same way as on that day. Answers are tied to their question and are not read.</li>
+<li>Today's code reads 1 of 4 sentences differently, because we made the reader stricter afterwards. The page uses the reading saved on that day.</li>
 <li>No AI model made these decisions. Fixed rules did. They are listed below.</li>
 <li>“Did not” on this page means: the gate did not do it. If an action was started and no receipt came back, the page says the outcome is unknown.</li>
 <li>The bank, the boards and the mailing list show the same actions as our record.</li>
@@ -301,19 +301,81 @@ field.oninput=()=>check(field.value,false);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const engine = (() => {
   const reader = (() => {
+    // Normalize familiar requests before extracting scope. Only rewrite a verb
+// at the start of an instruction. A post, an order or an invite can be a noun.
+const ACTS = {
+  pay: ['pay', 'spend', 'buy', 'purchase', 'order', 'grab', 'get'],
+  book: ['book', 'reserve', 'hire', 'rent'],
+  publish: ['post', 'publish', 'upload', 'pin', 'announce'],
+  send: ['send', 'email', 'e-mail', 'mail', 'message', 'text', 'write'],
+  agree: ['agree', 'accept', 'sign', 'consent', 'approve'],
+  delete: ['delete', 'erase', 'remove', 'cancel', 'trash', 'wipe'],
+  share: ['share', 'invite', 'grant'],
+};
+const phrases = {
+  'pick up': 'buy', 'lock in': 'book', 'put up': 'post', 'shoot over': 'send',
+  'sign off on': 'approve', 'take down': 'delete', 'clear out': 'delete',
+};
+const start = new RegExp('^(?:' + [...Object.values(ACTS).flat(), ...Object.keys(phrases), 'give', 'add', 'put', 'shoot'].join('|') + ')\\b');
+const uncertain = /\b(?:if|unless|provided|assuming|pending|until|after|before|once|when|only|as long as|might|maybe|perhaps|wish|joking|kidding|lol|haha|why not|would|should|not|no|don't|dont|never|said|says)\b/;
+
+function command(line) {
+  for (const [phrase, verb] of Object.entries(phrases)) {
+    if (line.startsWith(phrase + ' ')) return verb + line.slice(phrase.length);
+  }
+  return line.replace(/^put (.+?) up (?=on |in |at |to )/, 'post $1 ')
+    .replace(/^shoot (.+?) over to /, 'send $1 to ')
+    .replace(/^give access to (.+?) (?:to|for) (.+)$/, 'share $1 with $2')
+    .replace(/^give (.+?) (?:view |read )?access to (.+)$/, 'share $2 with $1')
+    .replace(/^add (.+?) to (.+)$/, 'share $2 with $1')
+    .replace(/^(send|email|mail|text) ((?!the |a |an |my |our |your )[\w'-]+(?: [\w'-]+)?) (?:the|her|his|their) (.+)$/, '$1 $3 to $2')
+    .replace(/^pay (?!for )([^,$]+?) (?:the )?(\$[\d,.]+) for (.+)$/, 'pay $3 to $1 for $2')
+    .replace(/^(approve|sign|accept) ([\w-]+)'s (\$[\d,.]+) (.+)$/, '$1 $4 with $2 for $3');
+}
+
+// Drop a purpose or comment only when it ends the instruction and cannot
+// introduce a new condition, destination, amount or second request.
+function withoutReason(line) {
+  const purpose = line.match(/ so (?:that )?(?:she|he|they|we|i|you|nobody) (.+)$/);
+  if (purpose && /^(?:can |knows? |uses? |stop calling )/.test(purpose[1])
+    && !/[$,;?]|\b(?:if|unless|until|after|before|but|except|only|instead|not|don't|dont|wait|hold|and|or|once|pending|provided|as long as)\b/.test(purpose[1])) {
+    return line.slice(0, purpose.index);
+  }
+  return line.replace(/, (?:[\w'-]+ (?:look|looks|seem|seems) (?:solid|good|fine|fixed)(?: now)?|it'?s just confusing everyone|i don'?t need (?:it|them))[.!]*$/, '')
+    .replace(/(\$\d+(?:\.\d+)?) is (?:fine|right on target)[.!]*$/, '$1');
+}
+
+function instructions(clause) {
+  let line = clause.replace(/^(?:ok(?:ay)?|yeah|yes|sure|fine|anyway|oh and|also|actually)[, ]+/, '')
+    .replace(/^(?:can|could|would|will) you (?:please |pls )?(.+)\?$/, 'please $1')
+    .replace(/^(?:(?:please|pls|just|go ahead and|go ahead|you can|you may)[, ]+)+(?=\w)/, '')
+    .replace(/[, ]+(?:please|pls|thanks|thank you|whenever you (?:get|have) a (?:sec|second|minute|moment))[.!]*$/, '');
+  // First-person plans alone never delegate work. An explicit "don't touch
+  // it" or "leave ... alone" makes the prohibition clear.
+  line = line.replace(/^leave (.+) signing alone(?:, .*)?$/, "don't sign $1")
+    .replace(/^i(?:'ll| will) (.+?) myself(?: .*)?, (?:you )?don'?t touch it[.!]*$/, "don't $1");
+  const negative = line.match(/^(don't|dont|do not|never) (.+)$/);
+  if (negative) {
+    const body = negative[2].replace(/, (?:i'll|i will|i don't|i dont|i'm) .+$/, '');
+    return [negative[1] + ' ' + command(body)];
+  }
+  if (!start.test(line)) return [clause];
+  line = withoutReason(line);
+  // Only separate independent commands. Keep a shared object, a possible
+  // shared condition or a negation intact for the conservative reader.
+  const parts = line.split(/,? and (?:then )?/);
+  if (parts.length === 2 && start.test(parts[1]) && !uncertain.test(line) && !line.includes('?')
+    && /\b(?:to|on|with|from|at|in|for)\b|\$\d/.test(parts[0]) && !/\b(?:it|them|this|that)\b/.test(parts[0])) {
+    return parts.map(command);
+  }
+  return [command(line)];
+}
+
     // Reads one spoken sentence into rules. Plain code, no model.
 // It is narrow on purpose: when a sentence is not clear, the result is "unclear", and unclear never allows anything.
 // Words that stop things are the other way round: they are read widely. "Hold off" and "it is cancelled" put earlier permissions on hold.
 
-const ACTS = {
-  pay: ['pay', 'spend', 'buy', 'purchase', 'order'],
-  book: ['book', 'reserve', 'hire', 'rent'],
-  publish: ['post', 'publish', 'upload', 'pin', 'announce'],
-  send: ['send', 'email', 'e-mail', 'mail', 'message', 'text', 'write'],
-  agree: ['agree', 'accept', 'sign', 'consent'],
-  delete: ['delete', 'erase', 'remove', 'cancel'],
-  share: ['share', 'invite', 'grant'],
-};
+
 const ACT_OF = new Map(Object.entries(ACTS).flatMap(([act, words]) => words.map((w) => [w, act])));
 const ACT_NAMES = Object.keys(ACTS);
 
@@ -434,6 +496,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   for (const [i, w] of all.entries()) {
     // After "the" or "my" it is a noun: "delete the post" does not allow posting.
     if (/^(the|a|an|this|that|my|our|your|their|each|any|no|every|last)$/.test(all[i - 1] ?? '')) continue;
+    if (verbs.length && !/^(?:and|or|then|to)$/.test(all[i - 1])) continue;
     const act = ACT_OF.get(w) ?? ACT_OF.get(w.replace(/(ing|ed|s)$/, ''));
     if (act) verbs.push(i);
     if (act && !rule.acts.includes(act)) { rule.acts.push(act); rest = rest.replace(new RegExp(`\\b${w}\\b`), ' '); }
@@ -449,7 +512,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if (has(/\b(forget (what i said|about|the)|i take (that |it )?back|changed my mind|no longer)\b/)) rule.effect = 'takeback';
   else if (/\?["']?$/.test(clause)) rule.why = 'it is a question';
   else if (has(/\b(said|says|wrote|told me|according to)\b/)) rule.why = "it repeats someone else's words";
-  else if (has(/\b(maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
+  else if (has(/\b(wish|joking|joke|kidding|haha|lol|why not|imagine|suppose|i'd|we'd|maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
   else if (beforeSeen && (allow || deny || rule.acts.length)) rule.effect = 'askfirst';
   else if (/\b(if|unless|as long as|once|when|provided)\b/.test(rest)) rule.why = 'it has a condition I cannot check';
   else if (deny) rule.effect = 'deny';
@@ -505,11 +568,13 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   // What it is about. Every phrase must match; inside a phrase, "cups and napkins" means either.
   rule.any = has(/\b(anything|everything|whatever|any|all)\b/);
   const pointer = /\b(it|them|that|this|those|these)\b/.test(rest.replace(/\b(this|that|these|those) (?=[a-z])/g, ' '));
-  const phrases = rest.split(/\b(on|to|at|in|from|with|for|into|onto)\b/);
+  const phrases = rest.split(/(?<!-)\b(on|to|at|in|from|with|for|into|onto)\b(?!-)/);
   for (let i = 0; i < phrases.length; i += 2) {
     // "Spend up to $50 on cups": after "spend", the first "on" names the thing, not a place. So it does after "hold off".
     const thing = phrases[i - 1] === 'on' && (rule.effect === 'hold' || (/\b(spend|spending)\b/.test(clause) && !rule.needs.length));
-    const role = i > 0 && !thing && /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1]) ? 'where' : 'what';
+    const destination = /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1])
+      || (phrases[i - 1] === 'with' && rule.acts.some((a) => ['share', 'agree', 'book'].includes(a)));
+    const role = i > 0 && !thing && destination ? 'where' : 'what';
     const either = phrases[i].split(/,|\band\b|\bor\b/).map(words).filter((p) => p.length);
     if (either.length) rule.needs.push({ role, either });
   }
@@ -541,7 +606,7 @@ function read(text, context) {
     return [{ effect: 'unclear', acts: [], needs: [], why: 'quoted words, unsupported characters or currency' }];
   }
   const rules = [];
-  for (const clause of clauses(text)) {
+  for (const clause of clauses(text).flatMap(instructions)) {
     if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)[.!]*$/.test(clause)) continue;
     const rule = readClause(clause, context);
     // "Cancel the cups" may mean an order that exists, or a permission. It does the first and holds the second.
