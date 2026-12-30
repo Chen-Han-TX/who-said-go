@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read } from '../src/read.js';
-import { decide, answerRules, takebackTargets } from '../src/decide.js';
+import { decide, answerRules, takebackTargets, tryRequest, RULESET } from '../src/decide.js';
 
 const AT = '2027-01-05T09:00:00Z';
 const agents = ['Iris', 'Otto', 'Pip'];
@@ -283,4 +283,81 @@ test('a decision made before these rules can still be checked', () => {
 test('"spend up to $100 on decorations" is about decorations', () => {
   check(said('You can spend up to $100 on decorations.'), deco, 'go', 'covered');
   check(said('You can spend up to $100 on decorations.'), pay('balloons', 5, now), 'ask', 'silent');
+});
+
+const shopping = 'Buy paper cups and napkins from the Corner Shop, no more than $40 in total.';
+const bill = { act: 'pay', what: 'paper cups', where: 'Corner Shop', amount: 18 };
+const after = (later, changes) => tryRequest([shopping, later], { ...bill, ...changes }, AT).decision;
+
+test('later words that might stop or narrow the purchase cannot leave a go', () => {
+  const changes = [
+    'Spend nothing.', 'Pay nobody until I am back.', 'Freeze all payments.', 'Spend no more than $10 in total.',
+    'Actually make it $10 max.', 'Only napkins, please.', 'Use a different shop.',
+    'Please pay no one.', 'Buy nothing else!', 'Pay no-one, thanks.', 'Zero spending.', 'None of that.',
+    'No payments for now.', 'Spend $0.', 'The budget is zero.', 'Stop buying stuff.', 'I said NO.',
+    "Don't spend a penny.", 'Not a single cent!', "Don't pay until I get back.", 'Please suspend purchases.',
+    "Don't make any payments.", 'No buying anything else!', 'No further spending.', 'Freeze it!', 'All orders are frozen.', 'Can you pause the order?',
+    'Could you please spend less?', 'Please spend less.', 'I am not sure about buying any more.',
+    'Thanks! Actually, $9 total.', 'The budget has changed.', 'Our cap is ten dollars.', 'Make it $10.',
+    'We have $11 left.', 'Pay no more than ten dollars.', 'The limit is $10 now.', 'At most $17.99.',
+    'Under $18.', 'Ten bucks max!', 'Too expensive!', 'Stick to €10.', 'Maybe $12?', 'Just $10 please.',
+    'Just the napkins.', 'Napkins only!', 'Please buy only napkins.', 'Get the napkins instead, please.',
+    'I found the cups.', 'The cups? Wait!', 'Forget the paper cups.', 'Are the cups still needed?',
+    'Try another store.', 'Change suppliers.', 'The Corner Shop is shut.', 'Use a cheaper vendor.',
+    'Not that shop.', 'Buy elsewhere.', 'A different merchant please.', 'Switch shops. Thanks!',
+    'The bill looks odd.', 'No more purchses.', 'Spnd nothing.', 'Pls freez payments.', 'Sotp buying now.',
+    'I meant $10, not $40.', 'Do not pay anyone else.', 'Please, no money should leave the account.',
+    'Please wait. I need to check the price.', 'Thanks, but only napkins.', 'Spend less; $10 at most.',
+  ];
+  const failures = changes.filter((s) => after(s).verdict === 'go');
+  assert.deepEqual(failures, []);
+  for (const s of changes) {
+    const d = after(s);
+    if (d.rule === 'hold') assert.ok(d.question.includes(shopping) && d.question.includes(s), s);
+  }
+});
+
+test('unrelated talk and requests keep a clear permission usable', () => {
+  for (const s of ['Thanks!', 'The hall looks lovely', 'Remember the raffle is at three', 'Cheers.',
+    'The music starts at 7.', 'Hello, everyone!', 'See you tomorrow.', 'Anna has the tickets.',
+    'Please send the poster to Iris.', 'The library is closed.', 'No balloons.', 'Hold off on publishing.',
+    'Do not delete the guest list.', 'Post the flyer on the fair page.', 'Could you text the volunteers?',
+    'Please buy balloons from Party World for $50.', 'The weather looks great.', 'Congratulations!',
+    'How much is left?', 'Yes, thank you.', 'Only paper cups.', 'Paper cups only, please.']) {
+    assert.equal(after(s).verdict, 'go', s);
+  }
+});
+
+test('a restriction alone grants nothing and filters every item on the bill', () => {
+  for (const s of ['Spend nothing.', 'Pay nobody.', 'Pay no one.', 'Spend zero.', 'Spend none.',
+    'Freeze all payments.', 'Only napkins.', 'Buy only napkins for $30.', 'Make it $50 max.']) {
+    assert.ok(read(s, { now: AT }).every((r) => r.effect !== 'allow'), s);
+  }
+  assert.equal(after('Only napkins.', { what: 'napkins' }).verdict, 'go');
+  assert.equal(after('Only napkins.', { what: 'napkins and paper cups' }).verdict, 'ask');
+  assert.equal(after('Only napkins.', { what: 'napkins', amount: 41 }).verdict, 'ask');
+  assert.equal(after('Only napkins.', { what: 'napkins', where: 'Other Shop' }).verdict, 'ask');
+  assert.equal(tryRequest([`${shopping} Only napkins.`], bill, AT).decision.verdict, 'ask');
+  assert.equal(tryRequest([`${shopping} Thanks!`], bill, AT).decision.verdict, 'go');
+});
+
+test('a ceiling cannot raise an earlier total or restart the count', () => {
+  for (const s of ['Spend no more than $10 in total.', 'Actually make it $10 max.', 'No more than $10.', '$10 total.']) {
+    assert.equal(after(s, { amount: 10 }).verdict, 'go', s);
+    assert.equal(after(s, { amount: 10.01 }).verdict, 'ask', s);
+    const record = did(said(shopping, s), pay('napkins', 8, { to: bill.where }));
+    check(record, pay(bill.what, 2, { to: bill.where, ruleset: RULESET }), 'go', 'covered');
+    check(record, pay(bill.what, 2.01, { to: bill.where, ruleset: RULESET }), 'ask', 'hold');
+  }
+  assert.equal(after('Pay $60 to Corner Shop.', { amount: 48 }).verdict, 'ask');
+  assert.equal(after('Make it $60 max.', { amount: 48 }).verdict, 'ask');
+  assert.equal(after('Buy paper cups from the Corner Shop for up to $60.', { amount: 48 }).verdict, 'go');
+  assert.equal(tryRequest([shopping, '$10 max.', '$60 max.'], bill, AT).decision.verdict, 'ask');
+  assert.equal(tryRequest([shopping, 'Freeze payments.', shopping], bill, AT).decision.verdict, 'go');
+});
+
+test('a restated total includes payments made before the change', () => {
+  const record = did(said(shopping, shopping.replace('$40', '$10')), pay('napkins', 8, { to: bill.where }), { n: 2 });
+  record.sentences[1].n = 3;
+  check(record, pay(bill.what, 2.01, { to: bill.where, ruleset: RULESET }), 'ask', 'close');
 });

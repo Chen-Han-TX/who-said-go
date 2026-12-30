@@ -15,6 +15,8 @@ const ACT_OF = new Map(Object.entries(ACTS).flatMap(([act, words]) => words.map(
 export const ACT_NAMES = Object.keys(ACTS);
 
 // These stop an action even when the sentence names it: "hold off on posting the poster".
+const EMPTY = /\b(?:nothing|nobody|no[ -]?one|none|zero|nil|not a (?:single )?(?:cent|penny|dollar)|no (?:money|payments?|purchases?|spending|orders?)|no more (?:money|payments?|purchases?|orders?))\b/;
+const FREEZE = /\b(?:freez(?:e|ing)|frozen|suspend(?:ed)?|block|ban|cease|discontinue)\b|\bi said no\b/;
 const HOLD = /\bhold (?:off|on|it|everything|that)\b|\bon hold\b|\bput(?:ting)? (?:\w+ ){0,4}off\b|\bnot (?:yet|now|any ?more)\b|\b(?:wait|pause|halt)\b/;
 // These stop something only when the sentence allows nothing else.
 const HALT = /\b(?:stop|enough|never ?mind|forget it|leave it|scrap|skip|drop|abort|no more|no longer|changed my mind)\b/;
@@ -75,6 +77,12 @@ function clauses(text) {
     .replace(/(?<![.!?]),?\s+(?:except(?: for)?|apart from|other than)\s+/g, ' but not ')
     .replace(/,\s+(?=not (?!more|over|above))/g, ' but ')
     .split(/(?<=[.!?;])\s+|,?\s+but\s+|;\s*/).map((s) => s.trim()).filter(Boolean);
+}
+
+// Also check the original words: a failed parse (even an unsupported currency)
+// may have lost both the verb and the amount.
+export function mentionsMoney(text) {
+  return /[$€£¥]|\b(?:pay\w*|paid|spend\w*|spent|buy\w*|bought|purchas\w*|order\w*|shop\w*|stores?|vendors?|suppliers?|merchants?|sellers?|budget\w*|limit\w*|cap(?:ped)?|max(?:imum)?|ceiling|total|cost\w*|price\w*|bill\w*|invoice\w*|cash|money|funds?|card|credit|debit|bank|transfer\w*|charg\w*|dollars?|bucks?|cents?|usd|penny|dime|expensive|cheaper)\b/i.test(text);
 }
 
 function readClause(clause, { now, heardBy, agents = [] }) {
@@ -144,6 +152,21 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   else if (allow) rule.effect = 'allow';
   if (rule.effect === 'unclear') rule.why ??= 'I cannot tell what it allows';
 
+  // A ceiling with no object can reduce a budget, never create or raise one.
+  // Accept only a complete amount and simple limit words. Leave conditions unread.
+  const limitWords = rest.replace(/\b(?:actually|please|now|instead|make it|keep it|the|new|budget|limit|cap|is|at most|at|to|max(?:imum)?|total|only|just|in|overall)\b/g, ' ');
+  if (money && !rule.unsure && rule.per === 'total' && !/[^\s,.!:]/.test(limitWords)
+    && (!rule.acts.length || (rule.acts.length === 1 && rule.acts[0] === 'pay'))) {
+    return { ...rule, effect: 'restrict', acts: ['pay'], why: 'a ceiling, not permission to spend' };
+  }
+  if ((deny && !rule.acts.length && !money && has(/\b(?:payments?|buying|spending|purchases?|orders?|cash|charges?)\b/))
+    || has(EMPTY) || has(FREEZE) || (money && rule.limit <= 0)
+    || (deny && rule.acts.includes('pay') && /\b(?:until|unless|cent|penny|dime|stuff|else|again|anymore|further|right now)\b/.test(rest))) {
+    const pay = mentionsMoney(clause);
+    const clear = /^(?:please )?(?:pay|spend|buy|order|purchase) (?:nothing|nobody|no[ -]?one|zero)[.!]*$/.test(clause);
+    return { effect: clear ? 'deny' : 'hold', acts: pay ? ['pay'] : rule.acts, needs: [], quotes: { stop: clause } };
+  }
+
   // Words that stop things. A question counts only as a request: "Can you hold off on the cups?"
   if (rule.effect === 'deny' && !goOn) rest = rest.replace(FILLER, ' ');
   if (goOn && !rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it only says to go on'; }
@@ -159,6 +182,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   // "Print and post the poster" is one thing. "Delete drafts and post photos" is two, and the parts would mix.
   if (verbs.some((v, i) => i && !(v - verbs[i - 1] === 2 && /^(and|or)$/.test(all[v - 1])))) rule.unsure ??= 'it names two actions at once; say them one at a time';
   if (rule.effect === 'allow' && rule.unsure) { rule.effect = 'unclear'; rule.why = rule.unsure; }
+  const unsure = rule.unsure;
   delete rule.unsure;
   if (['deny', 'askfirst'].includes(rule.effect) && rule.limit !== undefined) {
     if (has(/\b(more than|over|above)\b/)) rule.over = true; else delete rule.limit;
@@ -175,8 +199,18 @@ function readClause(clause, { now, heardBy, agents = [] }) {
     const either = phrases[i].split(/,|\band\b|\bor\b/).map(words).filter((p) => p.length);
     if (either.length) rule.needs.push({ role, either });
   }
+  // "Only napkins" and "Buy only napkins" filter an earlier grant.
+  // A named agent or "only once" has already been handled above.
+  if ((/\bonly\b/.test(rest) || (!rule.acts.length && /\bjust\b/.test(rest))) && !named && !['deny', 'hold', 'takeback', 'askfirst'].includes(rule.effect)) {
+    if (!unsure && !has(/\?|\b(if|unless|maybe|when|said|says|not|except|until)\b/) && rule.needs.length) {
+      rule.effect = 'restrict'; delete rule.why;
+    } else { rule.effect = 'unclear'; rule.why = 'the restriction is unclear'; }
+  }
   if (rule.effect === 'allow') {
-    if (!rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it names no action'; }
+    if (rule.acts.includes('pay') && !rule.any && !rule.needs.some((n) => n.role === 'what')) {
+      rule.effect = 'unclear'; rule.why = 'it does not say what the money is for';
+    } else if (!rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it names no action'; }
+    else if (rule.acts.includes('pay') && rule.limit === undefined) { rule.effect = 'unclear'; rule.why = 'it gives no clear spending limit'; }
     else if (pointer && !rule.needs.length) { rule.effect = 'unclear'; rule.why = 'it points at something ("it", "that") without naming it'; }
     else if (!rule.needs.length && !rule.any) { rule.effect = 'unclear'; rule.why = 'it does not say what'; }
   }
@@ -193,17 +227,18 @@ export function read(text, context) {
   }
   const rules = [];
   for (const clause of clauses(text)) {
-    if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)\b[^,]{0,12}[.!]?$/.test(clause)) continue;
+    if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)[.!]*$/.test(clause)) continue;
     const rule = readClause(clause, context);
-    if (rule.effect === 'hold') {
-      for (const r of rules) if (r.effect === 'allow') { r.effect = 'unclear'; r.why = `"${clause}" came right after it`; }
-      rules.push(rule); continue;
-    }
     // "Cancel the cups" may mean an order that exists, or a permission. It does the first and holds the second.
     if (rule.effect === 'allow' && /^(?:please |you can |just )*cancel\b/.test(clause)) rules.push({ effect: 'hold', acts: [], needs: rule.needs, quotes: {}, strict: true });
     const last = rules.at(-1);
+    // Keep later restrictions and unread clauses visible to the judge, even
+    // when a person puts two instructions in a single turn.
+    if (rule.effect === 'restrict' && last?.effect === 'allow' && !rule.needs.length && last.limit !== undefined) {
+      if (rule.limit > last.limit) { last.effect = 'unclear'; last.why = 'it has two amounts'; continue; }
+    }
     const onlyLimits = !rule.acts.length && rule.effect === 'unclear' && !rule.needs.length;
-    if (last && onlyLimits) {
+    if (last && onlyLimits && (rule.count || rule.until || rule.from || rule.day || rule.agent || rule.limit !== undefined)) {
       if (last.limit !== undefined && rule.limit !== undefined) {
         last.effect = 'unclear'; last.why = 'it has two amounts'; continue;
       }
@@ -212,11 +247,11 @@ export function read(text, context) {
       Object.assign(last.quotes, rule.quotes);
       continue;
     }
-    if (last && rule.effect === 'unclear' && !rule.acts.length) {
-      // A part I could not read may change the part before it, so the part before it stops allowing.
+    if (last && rule.effect === 'unclear' && /^(if|unless|except|provided|when|apart from|as long as)\b/.test(clause)) {
       for (const r of rules) if (r.effect === 'allow') { r.effect = 'unclear'; r.why = `I could not read "${clause}"`; }
       continue;
     }
+    if (rule.effect === 'unclear') rule.clause = clause;
     if (last && rule.effect === 'deny' && !rule.acts.length) rule.acts = [...last.acts];
     if (rule.effect === 'deny' && !rule.acts.length) rule.acts = [...ACT_NAMES]; // "No balloons." forbids every action with balloons.
     rules.push(rule);
@@ -227,7 +262,7 @@ export function read(text, context) {
 // A language model may help to read, but it can only make a rule narrower.
 // Whatever it adds that the plain reading does not have is thrown away.
 export function tighten(plain, model) {
-  const rank = { allow: 0, askfirst: 1, unclear: 2, hold: 2.5, deny: 3, takeback: 3 };
+  const rank = { allow: 0, askfirst: 1, unclear: 2, restrict: 2.5, hold: 2.5, deny: 3, takeback: 3 };
   const out = { ...plain };
   if ((rank[model.effect] ?? 2) > (rank[plain.effect] ?? 2)) out.effect = model.effect;
   if (plain.effect === 'allow' && model.acts) out.acts = plain.acts.filter((a) => model.acts.includes(a));
@@ -246,10 +281,14 @@ const list = (xs, joiner = 'or') => xs.length < 2 ? xs.join('') : `${xs.slice(0,
 // The rule in plain words, shown to the person when they say it.
 export function inWords(rule) {
   if (rule.effect === 'unclear') return `Not clear, so it allows nothing: ${rule.why}.`;
+  if (rule.effect === 'restrict') {
+    const scope = rule.needs.map((n) => list(n.either.map((e) => e.join(' ')))).join(' at ');
+    return `Limits earlier permissions${scope ? ` to ${scope}` : ''}${rule.limit !== undefined ? ` to $${rule.limit} in total` : ''}. This alone allows nothing.`;
+  }
   if (rule.effect === 'takeback') return 'Takes back an earlier sentence.';
   if (rule.effect === 'hold') {
     const about = rule.needs.map((n) => ` about "${list(n.either.map((e) => e.join(' ')))}"`).join('');
-    return `Puts ${rule.wide || !about ? 'every earlier permission' : `earlier permissions${about}`} on hold${rule.until ? ` until ${rule.until}` : ''}. I ask before I use one.`;
+    return `Puts ${rule.wide || !about ? (rule.acts.length ? list(rule.acts.map((a) => VERB[a])) : 'every earlier permission') : `earlier permissions${about}`} on hold${rule.until ? ` until ${rule.until}` : ''}. I ask before I use one.`;
   }
   const head = { allow: 'Allows', deny: 'Forbids', askfirst: 'Ask first before' }[rule.effect];
   const parts = [`${head} ${rule.acts.length === ACT_NAMES.length ? 'anything' : list(rule.acts.map((a) => VERB[a])) || 'anything'}`];

@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { Meko } from './meko.js';
-import { ACT_NAMES, inWords, read, words } from './read.js';
-import { RULESET, answerRules, decide, describe, listedPrice, takebackTargets } from './decide.js';
+import { inWords, words } from './read.js';
+import { RULESET, answerRules, checkAction, decide, describe, listedPrice, statement } from './decide.js';
 import { build, fromSaved, restingOn, verifyTurns } from './record.js';
 import { createKeys, hash, loadKey, loadPeople, seal } from './seal.js';
 
@@ -121,12 +121,8 @@ export class Book {
   // ---- Only the person can do these three. They need the passphrase. ----
 
   async say(words, { passphrase, heardBy = 'the person' } = {}) {
-    const rules = read(words, { now: this.clock(), heardBy, agents: this.config.agents });
-    const back = rules.find((r) => r.effect === 'takeback');
-    if (!back) return this.speak({ words, rules, heardBy }, passphrase);
-    // "Forget the cups" when no sentence, or more than one, is about cups: nothing is taken back, but nothing goes on without a question.
-    if (takebackTargets((await this.load()).record, back).length !== 1) return this.speak({ words, rules: rules.map((r) => (r === back ? { effect: 'hold', acts: [], needs: r.needs, quotes: {} } : r)), heardBy }, passphrase);
-    return this.takeBack(null, words, { passphrase, heardBy, rule: back });
+    const entry = await this.speak(({ record }) => statement(record, words, { now: this.clock(), heardBy, agents: this.config.agents }), passphrase);
+    return this.withEffects(entry);
   }
 
   async answer(decisionId, yes, words, { passphrase, heardBy } = {}) {
@@ -145,18 +141,19 @@ export class Book {
     }, passphrase);
   }
 
-  async takeBack(id, words, { passphrase, heardBy = 'the person', rule } = {}) {
-    let target;
-    const entry = await this.speak((book) => {
-      const found = id ? book.record.sentences.filter((s) => s.id === id && !s.takenBack) : takebackTargets(book.record, rule);
-      if (found.length !== 1) {
-        throw new Error(found.length ? `Which one do you take back? ${found.map((s) => `${s.id}: "${s.words}"`).join(' / ')}` : 'I found no sentence like that to take back.');
-      }
-      [target] = found;
-      return { words, rules: [{ effect: 'takeback', acts: [], needs: [] }], takesBack: [target.id], heardBy };
+  async takeBack(id, words, { passphrase, heardBy = 'the person' } = {}) {
+    const entry = await this.speak(({ record }) => {
+      if (!record.sentences.some((s) => s.id === id && !s.takenBack)) throw new Error('I found no sentence like that to take back.');
+      return { words, rules: [{ effect: 'takeback', acts: [], needs: [] }], takesBack: [id], heardBy };
     }, passphrase);
+    return this.withEffects(entry);
+  }
+
+  async withEffects(entry) {
+    if (!entry.takesBack) return entry;
     const { record } = await this.load();
-    return { ...entry, tookBack: target, effects: restingOn(record, target.id) };
+    const [id] = entry.takesBack;
+    return { ...entry, tookBack: record.sentences.find((s) => s.id === id), effects: restingOn(record, id) };
   }
 
   async speak(make, passphrase) {
@@ -177,17 +174,7 @@ export class Book {
 
   // ---- Agents use these. ----
 
-  checkAction(a) {
-    if (!a.agent) throw new Error('Say which agent is asking.');
-    if (!ACT_NAMES.includes(a.act)) throw new Error(`The action must be one of: ${ACT_NAMES.join(', ')}`);
-    if (!a.what) throw new Error('Say what it is about.');
-    if (a.currency !== undefined && a.currency !== 'USD') throw new Error('Only US dollars are supported.');
-    if (a.amount !== undefined && (!Number.isSafeInteger(Math.round(a.amount * 100)) || !(a.amount > 0) || Math.round(a.amount * 100) / 100 !== a.amount)) throw new Error('Use a positive amount in whole cents.');
-    for (const k of ['what', 'to', 'day', 'bill', 'text']) {
-      if (a[k] !== undefined && typeof a[k] !== 'string') throw new Error(`Expected text for ${k}.`);
-    }
-    return { ...Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'bill', 'text', 'after', 'again'].includes(k))), ruleset: RULESET };
-  }
+  checkAction(a) { return checkAction(a); }
 
   // The same judgement without writing anything down.
   async judge(request) {
@@ -309,7 +296,7 @@ export class Book {
       if (!late && !from.includes(deed.state)) throw new Error(`${id} is "${deed.state}", so it cannot be "${kind}" now`);
       if (kind === 'started') {
         const record = { ...book.record, deeds: book.record.deeds.filter((d) => d !== deed) };
-        const now = decide(record, await this.withPrice(deed.action), this.clock());
+        const now = decide(record, await this.withPrice({ ...deed.action, ruleset: RULESET }), this.clock());
         if (now.verdict !== 'go' || now.sentence !== deed.sentence) throw new Error('The permission changed. Ask again.');
       }
       const extra = typeof body === 'function' ? await body(deed) : body;

@@ -1,6 +1,6 @@
 // The judge. A pure function: the same record and the same request always give the same answer.
 // No model, no search, no network. That is why a decision can be checked again months later.
-import { words, inWords } from './read.js';
+import { ACT_NAMES, read, words, inWords, mentionsMoney } from './read.js';
 
 export const RULES = {
   damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
@@ -18,7 +18,8 @@ export const RULES = {
 
 // Decisions carry the number of the rules they were made with, so an old record can still be checked.
 // 2 (30 December 2026): a new payee, and a later unclear sentence about the same thing, are questions.
-export const RULESET = 2;
+// 3: a later restriction can narrow an existing permission without granting one.
+export const RULESET = 3;
 
 const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
 const addMoney = (a, b) => (Math.round(a * 100) + Math.round(b * 100)) / 100;
@@ -114,10 +115,32 @@ function banned(rule, a, used) {
   return rule.needs.every((n) => n.either.some((p) => p.some((w) => have.includes(w)))) && 'part';
 }
 
+// Could an incomplete instruction change this particular permission?
+function touches(s, r, a, cover) {
+  const text = r.clause ?? s.words;
+  if (r.acts.includes(a.act) || (a.act === 'pay' && r.acts.includes('book'))) return true;
+  const mine = [...words(a.what), ...words(a.to), ...cover.r.needs.flatMap((n) => n.either.flat())];
+  if (words(text).some((w) => mine.includes(w) && !NEUTRAL.has(w))) return true;
+  if (r.effect === 'unclear' && /\bonly\b/i.test(text) && !r.acts.length) return true;
+  return (a.act === 'pay' || a.amount) && mentionsMoney(text);
+}
+
+function outsideRestriction(r, a, record) {
+  if (r.limit !== undefined && addMoney(usedInAct(record, r).spent, a.amount ?? 0) > r.limit) return true;
+  const items = itemsOf(a.what);
+  return r.needs.some(({ role, either }) => {
+    const matches = (have) => either.some((p) => hasAll(p, have));
+    return role === 'where' ? !matches(words(a.to)) : !items.length || items.some((i) => !matches(i.words));
+  });
+}
+
 // Does this "hold off" mean the permission that covers the request? If we cannot tell, it does.
 function holds(h, a, cover, record) {
+  if (h.r.effect === 'unclear') return touches(h.s, h.r, a, cover);
   if (h.r.agent && h.r.agent !== a.agent) return false;
-  if (h.r.acts.length && !h.r.acts.includes(a.act) && !(a.act === 'pay' && h.r.acts.includes('book'))) return false;
+  if (h.r.acts.length && !h.r.acts.includes(a.act) && !(a.act === 'pay' && h.r.acts.includes('book'))
+    && !(a.amount && h.r.acts.includes('pay'))) return false;
+  if (h.r.effect === 'restrict') return outsideRestriction(h.r, a, record);
   const said = h.r.needs.flatMap((n) => n.either.flat());
   if (h.r.wide || !said.length) return true;
   const mine = [...words(a.what), ...words(a.to), ...cover.r.needs.flatMap((n) => n.either.flat())];
@@ -157,7 +180,9 @@ export function decide(record, a, at) {
       if (!['go', 'started', 'done'].includes(d.state) && !(d.state === 'stopped' && d.was === 'started')) return false;
       if (d.sentence === s.id) return true;
       // A payment also counts against wider budgets that were in force when it was requested.
-      if (r.effect !== 'allow' || r.limit === undefined || !d.action.amount || d.n <= s.n) return false;
+      if (r.effect !== 'allow' || r.limit === undefined || !d.action.amount) return false;
+      // Restating a total for the same purchase does not erase earlier charges.
+      if (d.n <= s.n && !(a.ruleset >= 3 && r.per === 'total' && d.action.act === a.act)) return false;
       return fit(r, d.action, { times: 0, spent: 0 }, d.at ?? at).misses.every((m) => m.part === 'amount');
     });
     return { times: mine.length, spent: mine.reduce((sum, d) => addMoney(sum, d.paid ?? d.action.amount ?? 0), 0) };
@@ -189,10 +214,13 @@ export function decide(record, a, at) {
         const f = fit(r, a, used, at);
         if (!f.misses.length) { covers.push({ s, r, unsaid: f.unsaid }); steps.push({ sentence: s.id, result: 'covers', why: inWords(r) }); }
         else if (f.related) { close.push({ s, r, misses: f.misses }); steps.push({ sentence: s.id, result: 'close', why: f.misses.map((m) => m.why).join('; ') }); }
+      } else if (r.effect === 'restrict' || (a.ruleset >= 3 && r.effect === 'unclear')) {
+        stops.push({ s, r });
+        if (r.effect === 'unclear' && r.acts.includes(a.act)) steps.push({ sentence: s.id, result: 'unclear', why: r.why });
       } else if (r.effect === 'hold') {
         if (!(r.until && at.slice(0, 10) > r.until)) stops.push({ s, r });
-      } else if (a.ruleset >= 2 && r.effect === 'unclear' && UNREAD.has(r.why) && words(s.words).some((w) => words(a.what).includes(w) && !NEUTRAL.has(w))) {
-        stops.push({ s, r: { ...r, acts: [], needs: [], unread: true } });
+      } else if (a.ruleset === 2 && r.effect === 'unclear' && UNREAD.has(r.why) && words(s.words).some((w) => words(a.what).includes(w) && !NEUTRAL.has(w))) {
+        stops.push({ s, r: { ...r, effect: 'hold', acts: [], needs: [], unread: true } });
         steps.push({ sentence: s.id, result: 'unclear', why: r.why });
       } else if (r.effect === 'unclear' && r.acts.includes(a.act) && r.needs.some((n) => n.either.some((p) => p.some((w) => words(`${a.what} ${a.to ?? ''}`).includes(w))))) {
         steps.push({ sentence: s.id, result: 'unclear', why: r.why });
@@ -258,7 +286,7 @@ export function listedPrice(a, documents) {
 }
 
 function usedInAct(record, rule) {
-  const mine = record.deeds.filter((d) => ['go', 'started', 'done'].includes(d.state) && d.action.amount && (!rule.needs.length || banned({ ...rule, over: false }, d.action, {})));
+  const mine = record.deeds.filter((d) => (['go', 'started', 'done'].includes(d.state) || (d.state === 'stopped' && d.was === 'started')) && d.action.amount && (!rule.needs.length || banned({ ...rule, over: false }, d.action, {})));
   return { times: mine.length, spent: mine.reduce((sum, d) => addMoney(sum, d.paid ?? d.action.amount), 0) };
 }
 
@@ -272,4 +300,43 @@ export function takebackTargets(record, rule) {
   const phrases = rule.needs.flatMap((n) => n.either);
   return record.sentences.filter((s) => !s.takenBack && s.rules.some((r) => ['allow', 'deny', 'askfirst'].includes(r.effect)
     && r.needs.some((n) => n.either.some((p) => phrases.some((q) => q.every((w) => p.includes(w)))))));
+}
+
+// Both the signed book and the offline reader resolve take-backs against the
+// sentences available at this turn. Ambiguity holds the possible targets.
+export function statement(record, words, context) {
+  const rules = read(words, context);
+  const body = { words, rules, heardBy: context.heardBy };
+  const back = rules.find((r) => r.effect === 'takeback');
+  if (!back) return body;
+  const found = takebackTargets(record, back);
+  if (found.length === 1) return { ...body, rules: [{ effect: 'takeback', acts: [], needs: [] }], takesBack: [found[0].id] };
+  return { ...body, rules: rules.map((r) => r.effect === 'takeback' ? { effect: 'hold', acts: [], needs: r.needs, quotes: {} } : r) };
+}
+
+export function checkAction(a) {
+  if (!a.agent) throw new Error('Say which agent is asking.');
+  if (!ACT_NAMES.includes(a.act)) throw new Error(`The action must be one of: ${ACT_NAMES.join(', ')}`);
+  if (!a.what) throw new Error('Say what it is about.');
+  if (a.currency !== undefined && a.currency !== 'USD') throw new Error('Only US dollars are supported.');
+  if (a.amount !== undefined && (!Number.isSafeInteger(Math.round(a.amount * 100)) || !(a.amount > 0) || Math.round(a.amount * 100) / 100 !== a.amount)) throw new Error('Use a positive amount in whole cents.');
+  for (const k of ['what', 'to', 'day', 'bill', 'text']) {
+    if (a[k] !== undefined && typeof a[k] !== 'string') throw new Error(`Expected text for ${k}.`);
+  }
+  return { ...Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'bill', 'text', 'after', 'again'].includes(k))), ruleset: RULESET };
+}
+
+// A fresh, unsigned record. No previous bills, price list or external tools.
+export function tryRequest(said, { where, ...request }, now = new Date().toISOString()) {
+  const action = checkAction({ agent: 'Otto', to: where, ...request });
+  const record = { sentences: [], deeds: [] };
+  const context = { now, heardBy: action.agent, agents: ['Otto', 'Iris', 'Pip', 'Juno'] };
+  for (const text of said) {
+    const n = record.sentences.length + 1;
+    const body = statement(record, text, context);
+    const id = `S${n}`;
+    for (const s of record.sentences) if (body.takesBack?.includes(s.id)) s.takenBack = id;
+    record.sentences.push({ id, n, by: 'You', at: now, ...body });
+  }
+  return { sentences: record.sentences, decision: decide(record, action, now) };
 }
