@@ -368,3 +368,32 @@ test('a restated total includes payments made before the change', () => {
   record.sentences[1].n = 3;
   check(record, pay(bill.what, 2.01, { to: bill.where, ruleset: RULESET }), 'ask', 'close');
 });
+
+test('a follow-up can point back even without a single word from the request', () => {
+  const cases = {
+    stop: ['Forget it, we changed our minds.', 'Pull the plug—new policy.', 'Scratch the last one.',
+      'Stand down please.', 'Disregard my previous message.', 'Ugh, scrap that plan.', 'Call off the whole thing.', 'Abort mission!'],
+    wait: ['Hang on a minute.', 'Sit tight til Jo calls.', 'Can we postpone?', 'Hang fire for now.',
+      'Stand by for a decision.', 'Shelve the last one for now.', 'Wait—did we check?', "Hold on, don't do that yet."],
+    replace: ['Use the revised version instead.', 'Switch to the backup plan.', 'I meant the other one.',
+      'Swap the two, please.', 'Replace the previous one.', 'Can we change that?', 'Make this private.', 'Do the last one differently.'],
+    done: ['Already handled!', 'It went through.', 'That went out yesterday.', 'Taken care of, thanks.',
+      'Lee already did the job.', 'Done earlier today.', "We're all set now.", 'I took care of it myself.'],
+    condition: ['Only if Jo approves.', 'Unless the team objects.', 'Pending final review.',
+      "Lee hasn't agreed yet.", 'Once the board gives us the green light.', 'Still waiting for approval.',
+      'Not confirmed as of noon.', 'That depends on the forecast.'],
+  };
+  const examples = [
+    ['Send the schedule to Lane.', { act: 'send', what: 'schedule', where: 'Lane' }],
+    ['Publish the poster on TownBoard.', { act: 'publish', what: 'poster', where: 'TownBoard' }],
+    ['Share the roster with Ruth.', { act: 'share', what: 'roster', where: 'Ruth' }],
+    [shopping, bill],
+  ];
+  for (const [grant, request] of examples) {
+    const verdict = (...said) => tryRequest(said, request, AT).decision.verdict;
+    assert.equal(verdict(grant), 'go', grant);
+    for (const later of Object.values(cases).flat()) {
+      assert.notEqual(verdict(grant, later), 'go', grant + ' ' + later);
+    }
+  }
+});

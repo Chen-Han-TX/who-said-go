@@ -609,7 +609,8 @@ const RULES = {
 // Decisions carry the number of the rules they were made with, so an old record can still be checked.
 // 2 (30 December 2026): a new payee, and a later unclear sentence about the same thing, are questions.
 // 3: a later restriction can narrow an existing permission without granting one.
-const RULESET = 3;
+// 4: keep references to previous instructions even when no object survived parsing.
+const RULESET = 4;
 
 const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
 const addMoney = (a, b) => (Math.round(a * 100) + Math.round(b * 100)) / 100;
@@ -705,9 +706,17 @@ function banned(rule, a, used) {
   return rule.needs.every((n) => n.either.some((p) => p.some((w) => have.includes(w)))) && 'part';
 }
 
+// Read the original clause, including pronouns and punctuation lost by words().
+// A reference can stop an earlier action. It can never identify a new grant.
+function pointsBack(text) {
+  return /\b(?:that|this|it|them|those|these|the (?:last|previous|other|earlier) one|same one|that one)\b/i.test(text)
+    || /\b(?:hold|stop|wait|pause|hang (?:on|fire)|sit tight|stand by|stand down|not yet|not now|later instead|delay|defer|postpone|shelve|put off|scratch|scrap|forget|drop|abort|cancel|disregard|never ?mind|pull the plug|call off|no longer|instead|replace|switch|swap|changed my mind|already|went (?:through|out|live)|taken care of|all set|done|until|unless|pending|only if|provided|once|not (?:ready|approved|confirmed)|still waiting|hasn['’]?t|haven['’]?t)\b/i.test(text);
+}
+
 // Could an incomplete instruction change this particular permission?
 function touches(s, r, a, cover) {
   const text = r.clause ?? s.words;
+  if (a.ruleset >= 4 && pointsBack(text)) return true;
   if (r.acts.includes(a.act) || (a.act === 'pay' && r.acts.includes('book'))) return true;
   const mine = [...words(a.what), ...words(a.to), ...cover.r.needs.flatMap((n) => n.either.flat())];
   if (words(text).some((w) => mine.includes(w) && !NEUTRAL.has(w))) return true;
@@ -789,7 +798,15 @@ function decide(record, a, at) {
       if (r.effect === 'deny' || r.effect === 'askfirst') {
         const over = (r.until && at.slice(0, 10) > r.until) || (r.from && at.slice(0, 10) < r.from);
         const hit = !over && banned(r, a, r.over ? usedInAct(record, r) : used);
-        if (!hit) continue;
+        if (!hit) {
+          // A reason or a pronoun can obscure the object of a ban. Never
+          // treat a failed match as consent to the action it points to.
+          if (a.ruleset >= 4 && !over && !r.exact && !r.over && (!r.agent || r.agent === a.agent)
+            && r.acts.includes(a.act) && pointsBack(r.clause ?? s.words)) {
+            stops.push({ s, r: { effect: 'hold', acts: r.acts, needs: [] } });
+          }
+          continue;
+        }
         const forbids = r.effect === 'deny' && hit === 'full';
         bans.push({ s, r, forbids });
         steps.push({ sentence: s.id, result: forbids ? 'forbids' : r.effect === 'deny' ? 'mayforbid' : 'askfirst', why: r.exact ? `the answer was no (${s.answers})` : inWords(r) });
