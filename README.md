@@ -39,6 +39,14 @@ node bin/whosaidgo.js trace D3 --from demo/real-cloud/history.json
 npm test
 ```
 
+## Measure the reader
+
+```sh
+node scripts/measure.js test/measure-example.json
+```
+
+Each case starts fresh. Put the person's sentences in `said`, in order. Supply one `action` and a `right` answer (`go`, `ask` or `no`). The optional `also_ok` accepts another answer or a list of answers. The command counts wrong approvals and unnecessary questions separately, then lists all failures. The six examples illustrate the format. They do not measure accuracy on unseen sentences.
+
 ## Ask it in SQL
 
 Meko holds the record that decides. Postgres holds a copy, for sums and links: what was done because of each sentence and what it cost, which actions have no receipt, and what is touched if a sentence is taken back. The audit page shows all three, with their SQL. Why we split it this way: [MEKO.md](MEKO.md#meko-and-postgres).
