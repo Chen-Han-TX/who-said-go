@@ -8,7 +8,7 @@ export const READER_JS = `(() => {
   const reader = (() => {
     ${source('english.js')}
     ${source('read.js').replace(/^import .* from '\.\/english\.js';$/m, '')}
-    return { ACT_NAMES, read, words, stem, inWords, mentionsMoney };
+    return { ACT_NAMES, read, words, stem, inWords, mentionsMoney, parseDay };
   })();
   ${judge}
   return { tryRequest, inWords, stem: reader.stem };

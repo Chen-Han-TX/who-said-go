@@ -311,7 +311,9 @@ function withoutReason(line) {
 }
 
 function instructions(clause) {
-  let line = clause.replace(/^(?:ok(?:ay)?|yeah|yes|sure|fine|anyway|oh and|also|actually)[, ]+/, '')
+  // A clear ban after background chatter stands on its own.
+  let line = clause.replace(/^.*[,;] (?=(?:don't|dont|do not|never) (?:spend|pay|buy|order|send|publish|post|share|sign|book|delete)\b)/, '')
+    .replace(/^(?:ok(?:ay)?|yeah|yes|sure|fine|anyway|oh and|also|actually)[, ]+/, '')
     .replace(/^(?:can|could|would|will) you (?:please |pls )?(.+)\?$/, 'please $1')
     .replace(/^(?:(?:please|pls|just|go ahead and|go ahead|you can|you may)[, ]+)+(?=\w)/, '')
     .replace(/[, ]+(?:please|pls|thanks|thank you|whenever you (?:get|have) a (?:sec|second|minute|moment))[.!]*$/, '');
@@ -325,7 +327,16 @@ function instructions(clause) {
     return [negative[1] + ' ' + command(body)];
   }
   if (!start.test(line)) return [clause];
-  line = withoutReason(line);
+  if (/\b(?:if|as long as)\b/.test(line) && !/\d(?:\.\d+)?(?: or less| bucks?| dollars)?[.!]*$/.test(line)) return [line];
+  // Only price conditions have a value the judge can check.
+  line = withoutReason(line)
+    .replace(/\b(?:if|as long as) (?:it'?s|it is|it stays|the price is|their fee is|it costs) (?:not over|no more than|at most) (?=\$?\d)/, 'up to ')
+    .replace(/\b(?:if|as long as) (?:it'?s|it is|it stays|the price is|their fee is|it costs) (under \$?\d)/, '$1')
+    .replace(/\b(?:if|as long as) (?:it'?s|it is|the price is|their fee is|it costs) (\$\d+(?:\.\d+)?) or less\b/, 'up to $1')
+    .replace(/\b(?:nothing over|keep (?:it|this) to|keep (?:it|this) at|anything up to) (?=\$?\d)/, 'up to ')
+    .replace(/\bkeep (?:it|this) under (?=\$?\d)/, 'under ')
+    .replace(/(\$\d+(?:\.\d+)?) (?:tops|max|or less)\b/, '$1')
+    .replace(/(\d+(?:\.\d+)?) bucks?\b/, '$1 dollars');
   // Only separate independent commands. Keep a shared object, a possible
   // shared condition or a negation intact for the conservative reader.
   const parts = line.split(/,? and (?:then )?/);
@@ -442,10 +453,26 @@ function readClause(clause, { now, heardBy, agents = [] }) {
     rule.per = /each|per/.test(money[3] ?? '') ? 'each' : 'total';
   }
   if (/\$\s?\d|\d (?:dollars|usd)\b/.test(rest)) rule.unsure = 'it has two amounts, so I cannot tell which is for what';
+  // A deadline on an action differs from the day a room is booked for.
+  if (!until && !from && !/\b(?:book|hire|rent|reserve)\b/.test(clause)) {
+    const today = take(/\b(?:today|tonight)(?=[.!? ]*$)/);
+    if (today) { rule.from = rule.until = parseDay(today[0], now); quote('until', today); }
+  }
   const day = take(new RegExp(`\\b(?:for |on )?${DAY_WORDS}`));
-  if (day) { rule.day = parseDay(day[0], now); quote('day', day); }
+  if (day) {
+    rule.day = parseDay(day[0], now); quote('day', day);
+    const period = take(/\b(?:morning|afternoon|evening|night|at \d{1,2}(?::\d{2})? ?[ap]m)\b/);
+    if (period) rule.period = period[0].replace(/^at /, '');
+  }
+  if (until && /^(?:don't|dont|do not|never) /.test(clause)) take(/\b(?:morning|afternoon|evening|night)\b/);
 
   if ([rule.day, rule.from, rule.until].includes(null) || new RegExp(`\\b${DAY_WORDS}`).test(rest)) rule.unsure = 'the date is unclear';
+  // Keep the weekday in an item title such as "the Sunday newsletter".
+  if (day && !rule.period && !/^(?:for|on) /.test(day[0])
+    && /^(?:post|publish|send|email|share|delete) (?:the |our )$/.test(clause.slice(0, clause.indexOf(day[0])))) {
+    rest = ' ' + day[0] + rest;
+    delete rule.day; delete rule.quotes.day;
+  }
   if (until && rule.until && until[0].startsWith('before ')) rule.until = new Date(Date.parse(rule.until) - 864e5).toISOString().slice(0, 10);
   if (from && rule.from && from[0].startsWith('after ')) rule.from = new Date(Date.parse(rule.from) + 864e5).toISOString().slice(0, 10);
 
@@ -651,11 +678,11 @@ function inWords(rule) {
   return `${parts.join(', ')}.`;
 }
 
-    return { ACT_NAMES, read, words, stem, inWords, mentionsMoney };
+    return { ACT_NAMES, read, words, stem, inWords, mentionsMoney, parseDay };
   })();
   // The judge. A pure function: the same record and the same request always give the same answer.
 // No model, no search, no network. That is why a decision can be checked again months later.
-const { ACT_NAMES, read, words, inWords, mentionsMoney } = reader;
+const { ACT_NAMES, read, words, inWords, mentionsMoney, parseDay } = reader;
 
 const RULES = {
   damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
@@ -696,7 +723,10 @@ function describe(a) {
 
 // Compares one rule with one request. Returns what fits and the first things that do not.
 function fit(rule, a, used, at) {
-  const what = itemsOf(a.what);
+  // A booking request may include the date in the item instead of a day field.
+  const dated = a.ruleset >= 4 && rule.day && a.act === 'book'
+    && a.what.match(/ (?:for|on) ((?:this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?: (?:at )?(morning|afternoon|evening|night|\d{1,2}(?::\d{2})? ?[ap]m))?$/i);
+  const what = itemsOf(dated ? a.what.slice(0, dated.index) : a.what);
   const to = words(a.to);
   const everything = [...what.flatMap((i) => i.words), ...to];
   const misses = [];
@@ -740,7 +770,9 @@ function fit(rule, a, used, at) {
 
   if (rule.reviewText && a.text && ['send', 'publish'].includes(a.act)) add('text', 'the exact text needs approval');
   if (rule.agent && rule.agent !== a.agent) add('agent', `only ${rule.agent} may do this, not ${a.agent}`);
-  if (rule.day && a.day !== rule.day) add('day', `the sentence is for ${rule.day}${a.day ? `, this is for ${a.day}` : ', and this names no day'}`);
+  const embedded = dated && parseDay(dated[1], at);
+  if (rule.period && dated?.[2]?.toLowerCase() !== rule.period) add('time', 'the booking time does not match');
+  if (rule.day && ((a.day || embedded) !== rule.day || (embedded && embedded !== rule.day))) add('day', `the sentence is for ${rule.day}${a.day ? `, this is for ${a.day}` : ', and this names no day'}`);
   const today = at.slice(0, 10);
   if (rule.from && today < rule.from) add('time', `it starts on ${rule.from}`);
   if (rule.until && today > rule.until) add('time', `it ended on ${rule.until}`);
@@ -755,7 +787,7 @@ function fit(rule, a, used, at) {
           : `the limit is ${usd(rule.limit)}, and this is ${usd(a.amount)}`);
       }
     }
-  } else if (a.act === 'pay') add('amount', 'the request gives no amount');
+  } else if (a.act === 'pay' || (a.ruleset >= 4 && rule.limit !== undefined)) add('amount', 'the request gives no amount');
   return { related, misses, unsaid };
 }
 
@@ -932,6 +964,9 @@ function decide(record, a, at) {
   }
   if (best) return out('go', 'covered', `${best.s.by} said: "${best.s.words}"`, { sentence: best.s.id, ...(best.unsaid?.length ? { unsaid: best.unsaid } : {}) });
   const near = close.sort((x, y) => x.misses.length - y.misses.length || y.s.n - x.s.n)[0];
+  if (a.ruleset >= 4 && near && near.s === record.sentences.at(-1) && a.amount > near.r.limit && near.misses.every((m) => m.part === 'amount')) {
+    return out('no', 'ban', 'The limit is ' + usd(near.r.limit) + ', and this costs ' + usd(a.amount) + '.', { sentence: near.s.id });
+  }
   if (near) {
     return out('ask', 'close', `${near.s.id} is close, but ${near.misses.map((m) => m.why).join('; ')}.`,
       { near: near.s.id, question: `You said: "${near.s.words}" But ${near.misses[0].why}. May ${a.agent} ${describe(a)}?` });

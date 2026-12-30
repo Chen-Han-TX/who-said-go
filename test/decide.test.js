@@ -427,3 +427,28 @@ test('a reason, conditional or joke cannot turn a request into a wider one', () 
     assert.notEqual(tryRequest([line], note, AT).decision.verdict, 'go', line);
   }
 });
+
+test('check price conditions in cents and do not drop a second condition', () => {
+  const verdict = (tail, amount) => tryRequest(['Grab paper cups from Corner Shop ' + tail], { ...bill, amount }, AT).decision.verdict;
+  for (const limit of ['under 20 bucks', "if it's under $20", 'keep it under $20']) {
+    assert.equal(verdict(limit, 19.99), 'go', limit);
+    assert.equal(verdict(limit, 20), 'no', limit);
+  }
+  for (const limit of ['nothing over $20', "as long as it's not over $20", 'keep it to $20 tops', 'if the price is $20 or less']) {
+    assert.equal(verdict(limit, 20), 'go', limit);
+    assert.equal(verdict(limit, 20.01), 'no', limit);
+  }
+  for (const tail of ["if it's under $20 and Lee agrees", "if it's cheap", 'as long as Lee approves, $20 max']) {
+    assert.notEqual(verdict(tail, 18), 'go', tail);
+  }
+  assert.equal(after("Update: our numbers changed, don't spend more than $15 now.").verdict, 'no');
+});
+
+test('a date in a booking description must match the date and time the person gave', () => {
+  const said = ['Reserve two cabins at Ridge for Friday night, $80 total.'];
+  const verdict = (when, day) => tryRequest(said, { act: 'book', what: 'two cabins for ' + when, day, where: 'Ridge', amount: 75 }, AT).decision.verdict;
+  assert.equal(verdict('Friday night'), 'go');
+  assert.notEqual(verdict('Friday morning'), 'go');
+  assert.notEqual(verdict('Saturday night'), 'go');
+  assert.notEqual(verdict('Friday night', '2027-01-09'), 'go');
+});

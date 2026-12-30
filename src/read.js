@@ -104,10 +104,26 @@ function readClause(clause, { now, heardBy, agents = [] }) {
     rule.per = /each|per/.test(money[3] ?? '') ? 'each' : 'total';
   }
   if (/\$\s?\d|\d (?:dollars|usd)\b/.test(rest)) rule.unsure = 'it has two amounts, so I cannot tell which is for what';
+  // A deadline on an action differs from the day a room is booked for.
+  if (!until && !from && !/\b(?:book|hire|rent|reserve)\b/.test(clause)) {
+    const today = take(/\b(?:today|tonight)(?=[.!? ]*$)/);
+    if (today) { rule.from = rule.until = parseDay(today[0], now); quote('until', today); }
+  }
   const day = take(new RegExp(`\\b(?:for |on )?${DAY_WORDS}`));
-  if (day) { rule.day = parseDay(day[0], now); quote('day', day); }
+  if (day) {
+    rule.day = parseDay(day[0], now); quote('day', day);
+    const period = take(/\b(?:morning|afternoon|evening|night|at \d{1,2}(?::\d{2})? ?[ap]m)\b/);
+    if (period) rule.period = period[0].replace(/^at /, '');
+  }
+  if (until && /^(?:don't|dont|do not|never) /.test(clause)) take(/\b(?:morning|afternoon|evening|night)\b/);
 
   if ([rule.day, rule.from, rule.until].includes(null) || new RegExp(`\\b${DAY_WORDS}`).test(rest)) rule.unsure = 'the date is unclear';
+  // Keep the weekday in an item title such as "the Sunday newsletter".
+  if (day && !rule.period && !/^(?:for|on) /.test(day[0])
+    && /^(?:post|publish|send|email|share|delete) (?:the |our )$/.test(clause.slice(0, clause.indexOf(day[0])))) {
+    rest = ' ' + day[0] + rest;
+    delete rule.day; delete rule.quotes.day;
+  }
   if (until && rule.until && until[0].startsWith('before ')) rule.until = new Date(Date.parse(rule.until) - 864e5).toISOString().slice(0, 10);
   if (from && rule.from && from[0].startsWith('after ')) rule.from = new Date(Date.parse(rule.from) + 864e5).toISOString().slice(0, 10);
 

@@ -1,6 +1,6 @@
 // The judge. A pure function: the same record and the same request always give the same answer.
 // No model, no search, no network. That is why a decision can be checked again months later.
-import { ACT_NAMES, read, words, inWords, mentionsMoney } from './read.js';
+import { ACT_NAMES, read, words, inWords, mentionsMoney, parseDay } from './read.js';
 
 export const RULES = {
   damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
@@ -41,7 +41,10 @@ export function describe(a) {
 
 // Compares one rule with one request. Returns what fits and the first things that do not.
 function fit(rule, a, used, at) {
-  const what = itemsOf(a.what);
+  // A booking request may include the date in the item instead of a day field.
+  const dated = a.ruleset >= 4 && rule.day && a.act === 'book'
+    && a.what.match(/ (?:for|on) ((?:this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?: (?:at )?(morning|afternoon|evening|night|\d{1,2}(?::\d{2})? ?[ap]m))?$/i);
+  const what = itemsOf(dated ? a.what.slice(0, dated.index) : a.what);
   const to = words(a.to);
   const everything = [...what.flatMap((i) => i.words), ...to];
   const misses = [];
@@ -85,7 +88,9 @@ function fit(rule, a, used, at) {
 
   if (rule.reviewText && a.text && ['send', 'publish'].includes(a.act)) add('text', 'the exact text needs approval');
   if (rule.agent && rule.agent !== a.agent) add('agent', `only ${rule.agent} may do this, not ${a.agent}`);
-  if (rule.day && a.day !== rule.day) add('day', `the sentence is for ${rule.day}${a.day ? `, this is for ${a.day}` : ', and this names no day'}`);
+  const embedded = dated && parseDay(dated[1], at);
+  if (rule.period && dated?.[2]?.toLowerCase() !== rule.period) add('time', 'the booking time does not match');
+  if (rule.day && ((a.day || embedded) !== rule.day || (embedded && embedded !== rule.day))) add('day', `the sentence is for ${rule.day}${a.day ? `, this is for ${a.day}` : ', and this names no day'}`);
   const today = at.slice(0, 10);
   if (rule.from && today < rule.from) add('time', `it starts on ${rule.from}`);
   if (rule.until && today > rule.until) add('time', `it ended on ${rule.until}`);
@@ -100,7 +105,7 @@ function fit(rule, a, used, at) {
           : `the limit is ${usd(rule.limit)}, and this is ${usd(a.amount)}`);
       }
     }
-  } else if (a.act === 'pay') add('amount', 'the request gives no amount');
+  } else if (a.act === 'pay' || (a.ruleset >= 4 && rule.limit !== undefined)) add('amount', 'the request gives no amount');
   return { related, misses, unsaid };
 }
 
@@ -277,6 +282,9 @@ export function decide(record, a, at) {
   }
   if (best) return out('go', 'covered', `${best.s.by} said: "${best.s.words}"`, { sentence: best.s.id, ...(best.unsaid?.length ? { unsaid: best.unsaid } : {}) });
   const near = close.sort((x, y) => x.misses.length - y.misses.length || y.s.n - x.s.n)[0];
+  if (a.ruleset >= 4 && near && near.s === record.sentences.at(-1) && a.amount > near.r.limit && near.misses.every((m) => m.part === 'amount')) {
+    return out('no', 'ban', 'The limit is ' + usd(near.r.limit) + ', and this costs ' + usd(a.amount) + '.', { sentence: near.s.id });
+  }
   if (near) {
     return out('ask', 'close', `${near.s.id} is close, but ${near.misses.map((m) => m.why).join('; ')}.`,
       { near: near.s.id, question: `You said: "${near.s.words}" But ${near.misses[0].why}. May ${a.agent} ${describe(a)}?` });

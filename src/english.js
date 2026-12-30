@@ -43,7 +43,9 @@ function withoutReason(line) {
 }
 
 export function instructions(clause) {
-  let line = clause.replace(/^(?:ok(?:ay)?|yeah|yes|sure|fine|anyway|oh and|also|actually)[, ]+/, '')
+  // A clear ban after background chatter stands on its own.
+  let line = clause.replace(/^.*[,;] (?=(?:don't|dont|do not|never) (?:spend|pay|buy|order|send|publish|post|share|sign|book|delete)\b)/, '')
+    .replace(/^(?:ok(?:ay)?|yeah|yes|sure|fine|anyway|oh and|also|actually)[, ]+/, '')
     .replace(/^(?:can|could|would|will) you (?:please |pls )?(.+)\?$/, 'please $1')
     .replace(/^(?:(?:please|pls|just|go ahead and|go ahead|you can|you may)[, ]+)+(?=\w)/, '')
     .replace(/[, ]+(?:please|pls|thanks|thank you|whenever you (?:get|have) a (?:sec|second|minute|moment))[.!]*$/, '');
@@ -57,7 +59,16 @@ export function instructions(clause) {
     return [negative[1] + ' ' + command(body)];
   }
   if (!start.test(line)) return [clause];
-  line = withoutReason(line);
+  if (/\b(?:if|as long as)\b/.test(line) && !/\d(?:\.\d+)?(?: or less| bucks?| dollars)?[.!]*$/.test(line)) return [line];
+  // Only price conditions have a value the judge can check.
+  line = withoutReason(line)
+    .replace(/\b(?:if|as long as) (?:it'?s|it is|it stays|the price is|their fee is|it costs) (?:not over|no more than|at most) (?=\$?\d)/, 'up to ')
+    .replace(/\b(?:if|as long as) (?:it'?s|it is|it stays|the price is|their fee is|it costs) (under \$?\d)/, '$1')
+    .replace(/\b(?:if|as long as) (?:it'?s|it is|the price is|their fee is|it costs) (\$\d+(?:\.\d+)?) or less\b/, 'up to $1')
+    .replace(/\b(?:nothing over|keep (?:it|this) to|keep (?:it|this) at|anything up to) (?=\$?\d)/, 'up to ')
+    .replace(/\bkeep (?:it|this) under (?=\$?\d)/, 'under ')
+    .replace(/(\$\d+(?:\.\d+)?) (?:tops|max|or less)\b/, '$1')
+    .replace(/(\d+(?:\.\d+)?) bucks?\b/, '$1 dollars');
   // Only separate independent commands. Keep a shared object, a possible
   // shared condition or a negation intact for the conservative reader.
   const parts = line.split(/,? and (?:then )?/);
