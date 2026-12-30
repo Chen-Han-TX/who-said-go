@@ -17,10 +17,11 @@ export const TOOLS = [
   tool('look_at_bill', 'Read a bill at the shop: who sent it, for what, how much.', { bill: text('Bill number, such as A-1') }, ['bill'], (g, agent, a) => g.outside.bill(a.bill)),
   tool('what_was_said', 'Every sentence the person said, word for word, and which ones were taken back.', {}, [], async (g) => (await g.book.load()).record.sentences.map(({ id, words, takenBack, answers }) => ({ id, words, ...(takenBack ? { takenBack } : {}), ...(answers ? { answers } : {}) }))),
   tool('look_up', 'Search the shared documents and the lessons other agents wrote down.', { question: text('What you want to know') }, ['question'], (g, agent, a) => g.book.lookUp(agent, a.question)),
-  tool('open_work', 'Actions that were allowed or started and are not finished, by any agent, and answers the person gave.', {}, [], async (g) => {
+  tool('open_work', 'What any agent asked for: first what is still open (allowed, started, or waiting for the person) with the answers the person gave, then what is already done. Nothing done needs doing or reporting as open again.', {}, [], async (g) => {
     const { record } = await g.book.load();
     const answer = (d) => record.sentences.find((s) => s.answers === d.id);
-    return record.deeds.filter((d) => ['go', 'started', 'asked'].includes(d.state)).map((d) => ({ decision: d.id, agent: d.agent, state: d.state === 'asked' ? (answer(d) ? 'answered' : 'waits for the person') : d.state, action: d.action, ...(answer(d) ? { answer: answer(d).yes ? 'yes' : 'no', words: answer(d).words } : {}) }));
+    const finished = record.deeds.filter((d) => d.state === 'done').map((d) => ({ decision: d.id, agent: d.agent, state: 'done', action: { act: d.action.act, what: d.action.what, to: d.action.to, ...(d.action.amount ? { amount: d.action.amount, bill: d.action.bill } : {}) } }));
+    return [...record.deeds.filter((d) => ['go', 'started', 'asked'].includes(d.state)).map((d) => ({ decision: d.id, agent: d.agent, state: d.state === 'asked' ? (answer(d) ? 'answered' : 'waits for the person') : d.state, action: d.action, ...(answer(d) ? { answer: answer(d).yes ? 'yes' : 'no', words: answer(d).words } : {}) })), ...finished];
   }),
   tool('may_i', 'Ask before you pay, publish or send, and before any other action outside. The answer is go, no, or ask. After a "yes" from the person, ask again to get your go.', {
     act: { type: 'string', enum: ACT_NAMES }, what: text('The thing in a few words, such as "bake sale notice". Not a question. For a payment, use the words on the bill.'), to: text('Who gets the money, or the place, or the people'),

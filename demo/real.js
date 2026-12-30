@@ -1,15 +1,19 @@
 // The real run: Claude and Codex do the jobs, each through the MCP server, with no other tool.
 // Maya's lines are written by us. What the agents ask, say and do is their own.
 // Run: scripts/meko.sh start && npm run real      (needs claude and codex, logged in)
+// With --cloud the same jobs run against Meko Cloud, and the record goes to demo/real-cloud/.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Meko } from '../src/meko.js';
 import { runAgent } from './agents.js';
 import { SAID, here, open } from './setup.js';
 
 const vendors = { Otto: 'Claude', Pip: 'Claude', Iris: 'Codex', Juno: 'Codex' };
-const w = await open({ dir: here('.real'), name: 'Bake sale, real agents', vendors });
-const raw = process.env.RAW_DIR ?? join(tmpdir(), 'whosaidgo-raw'); mkdirSync(raw, { recursive: true }); mkdirSync(here('real'), { recursive: true });
+const cloud = process.argv.includes('--cloud'); const out = cloud ? 'real-cloud' : 'real';
+if (await new Meko().isCloud() !== cloud) throw new Error(cloud ? 'Set WHOSAIDGO_MEKO_URL and WHOSAIDGO_MEKO_TOKEN first.' : 'This is Meko Cloud. Use npm run real:cloud.');
+const w = await open({ dir: here(cloud ? '.real-cloud' : '.real'), name: cloud ? 'who-said-go-real-agents' : 'Bake sale, real agents', vendors });
+const raw = process.env.RAW_DIR ?? join(tmpdir(), 'whosaidgo-raw'); mkdirSync(raw, { recursive: true }); mkdirSync(here(out), { recursive: true });
 const runs = [];
 
 async function job(name, text, more = {}) {
@@ -44,9 +48,9 @@ async function mayaAnswers() {
 }
 async function save() {
   const saved = await w.book.save();
-  saved.run = { kind: 'real', vendors, runs, notes: [] }; // notes: written by hand afterwards, see demo/real/history.json
+  saved.run = { kind: 'real', vendors, runs, notes: [], ...(cloud ? { meko: 'cloud' } : {}) }; // notes: written by hand afterwards, see demo/real/history.json
   saved.town = w.town.town;
-  writeFileSync(here('real/history.json'), JSON.stringify(saved, null, 1));
+  writeFileSync(here(`${out}/history.json`), JSON.stringify(saved, null, 1));
 }
 
 try {

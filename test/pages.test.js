@@ -9,7 +9,7 @@ import { compare } from '../src/tell.js';
 import { connect, rows } from '../src/postgres.js';
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../demo/${name}history.json`, import.meta.url), 'utf8'));
-const files = { script: '', cloud: 'cloud/', real: 'real/', 'first real run': 'real-1/' };
+const files = { script: '', cloud: 'cloud/', 'real, on the cloud': 'real-cloud/', real: 'real/', 'first real run': 'real-1/' };
 
 for (const [kind, folder] of Object.entries(files)) {
   test(`${kind}: the saved record checks out from its seals alone`, () => {

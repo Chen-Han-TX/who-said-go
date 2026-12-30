@@ -85,6 +85,7 @@ test('paid, but the answer was lost: another agent finds out, and nobody pays tw
   assert.equal((await w.call('Juno', 'open_work'))[0].state, 'started');
   assert.equal((await w.call('Juno', 'look_outside', { decision })).found, true);
   assert.equal(w.town.town.payments.length, 1);
+  assert.deepEqual((await w.call('Otto', 'open_work')).map((d) => [d.decision, d.state]), [[decision, 'done']]); // Finished work is shown as finished.
   assert.equal((await w.book.trace(decision)).deed.actor, 'Juno');
 });
 

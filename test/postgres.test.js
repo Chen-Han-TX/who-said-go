@@ -14,7 +14,7 @@ after(async () => {
 });
 const file = (folder, name = 'history') => JSON.parse(readFileSync(new URL(`../demo/${folder}${name}.json`, import.meta.url), 'utf8'));
 const load = (folder) => { const h = fromSaved(file(folder)); h.config.name = `test ${h.config.name}`; used.add(h.config.name); return h; };
-const FOLDERS = ['', 'real/', 'real-1/'];
+const FOLDERS = ['', 'real-cloud/', 'real/', 'real-1/'];
 const count = async (table, h) => Number((await db.query(`select count(*) as n from whosaidgo.${table} where record = $1`, [h.config.name])).rows[0].n);
 
 for (const folder of FOLDERS) {

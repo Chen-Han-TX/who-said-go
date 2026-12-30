@@ -6,6 +6,7 @@ demo/.book/
 demo/.book-cloud/
 .whosaidgo/
 demo/.real/
+demo/.real-cloud/
 film/voice/
 film/*.mp4
 film/work/

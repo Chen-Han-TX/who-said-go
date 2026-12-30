@@ -17,13 +17,13 @@ node scripts/probe-meko.js                       # tries every feature below, th
 | **Conversations** | One conversation for the person, one per agent. Every sentence, decision and receipt is a turn. This is the record that decides. | `append()` and `load()` in `src/book.js` | `node bin/whosaidgo.js trace --dir demo/.book` |
 | **Decision traces** | Each decision turn carries `reasoning` (which sentence, which rule) and `plan` (next steps). Meko adds its own call log: what was looked up just before. | `ask()`, `lookups()` in `src/book.js` | `lookups` in `demo/history.json`; REST output below |
 | **Memories** | A signpost for each sentence, and each claim by someone else (`kind: heard`), so agents find them by meaning. | `remember()`, `heard()` | `scripts/meko.sh cli search "what did Maya say about cups" --datapack <name>` |
-| **Learnings** | A lesson from one agent, promoted with `memory_promote`, so other agents see it in the shared knowledge. | `learn()`, `lookUp()` | Codex wrote that the board shows 120 characters, and Claude looked it up. First run (`demo/real-1`): Claude then wrote 110. Second run (`demo/real`): Claude wrote 152 anyway, and was cut |
-| **Knowledge** | The hall's price list. Every payment is compared with it. A bill above the list turns a go into a question. | `withPrice()` in `src/book.js`, `listedPrice()` in `src/decide.js` | Real run, D1: bill $150, list $120 |
+| **Learnings** | A lesson from one agent, promoted with `memory_promote`, so other agents see it in the shared knowledge. | `learn()`, `lookUp()` | Codex wrote that the board shows 120 characters, and Claude looked it up. First run (`demo/real-1`): Claude then wrote 110. Second run (`demo/real`): Claude wrote 152 anyway, and was cut. Third run, in the cloud (`demo/real-cloud`): Codex warned about a balloon bill, and Claude paid the right two |
+| **Knowledge** | The hall's price list. Every payment is compared with it. A bill above the list turns a go into a question. | `withPrice()` in `src/book.js`, `listedPrice()` in `src/decide.js` | All real runs, D1: bill $150, list $120 |
 | **Artifacts** | Each receipt, exactly as the bank or board gave it. The SHA-256 is in our sealed entry. | `keep()`, `finish()` in `src/gate.js` | `GET /api/v1/datapacks/<id>/artifacts` |
-| **Resume after a crash** | The open action is in the shared record, so an agent from another vendor can finish it. | `lookOutside()` in `src/gate.js` | Real run, D3: Codex was cut off while paying, Claude found the payment |
+| **Resume after a crash** | The open action is in the shared record, so an agent from another vendor can finish it. | `lookOutside()` in `src/gate.js` | All real runs, D3: Codex was cut off while paying, Claude found the payment |
 | **Datapack** | One per project. | `Book.create()` | `scripts/meko.sh cli datapacks` |
 
-In both real runs, two vendors (Claude Code 2.1.345 and codex-cli 0.180.0) shared one datapack through our MCP server. They did not talk to Meko directly.
+In all three real runs, two vendors (Claude Code 2.1.345 and codex-cli 0.180.0) shared one datapack through our MCP server. They did not talk to Meko directly.
 
 Real decision trace from the demo (REST, shortened):
 
@@ -86,9 +86,20 @@ Points 3, 4 and 5 are why a sentence needs the person's own seal. See [DESIGN.md
 
 On 30 December 2026, with a Free account and an API key, through `https://mcp.mekodata.ai/mcp` (Meko MCP 3.2.4, 49 tools). The same code runs on both. `isCloud()` in `src/meko.js` asks for the tool list once: only local Meko has `knowledgebase_upload_file`.
 
-**The scripted story, once, into one datapack** (`npm run demo:cloud`, 8 minutes). The agents in it are a script. The two runs with real Claude and Codex used local Meko, not the cloud.
+**Real agents, once, in one datapack** (`npm run real:cloud`, 12 sessions, 12 minutes). Claude and Codex shared one memory in the cloud, through our MCP server. Codex was cut off while paying. Claude read in the cloud that the payment had started, asked the bank, and did not pay again. The page: `demo/real-cloud/audit.html`.
 
-`npm run check:cloud` then reads the record back. It needs the public keys, the names, the datapack's id and the hash of the last entry from this computer. Everything else comes from the cloud. It uses no allowance. Its answer, also in [docs/cloud-check.txt](docs/cloud-check.txt):
+| Read back from the cloud | Real agents |
+|---|---|
+| Conversations | 38 sealed entries. Every seal fits, none is missing |
+| Decision traces | 14 of 14, with reason and plan. All give the same answer when run again |
+| Memories | 42. 12 of 12 sentences have their signpost |
+| Learnings | 9, written by all four agents. One is a wrong guess: see “What surprised us” on the page |
+| Knowledge | 1 price list. It stopped the $150 bill |
+| Artifacts | 6 of 6 receipts, SHA-256 the same as in the sealed entry |
+
+**The scripted story, once, into another datapack** (`npm run demo:cloud`, 8 minutes).
+
+`npm run check:cloud` reads this record back. (For the other one: `node scripts/cloud-check.js demo/.real-cloud`.) It needs the public keys, the names, the datapack's id and the hash of the last entry from this computer. Everything else comes from the cloud. It uses no allowance. Its answer, also in [docs/cloud-check.txt](docs/cloud-check.txt):
 
 | In the cloud | What came back |
 |---|---|
@@ -103,7 +114,7 @@ The page made from it: `demo/cloud/audit.html`. The false "$500 on balloons" mes
 
 **A small test** (`npm run test:cloud`, 4 tests, all passed): another process uses the sentence; two agents ask for the last money at once and one gets it; a lesson and a claim reach another agent, and a rewritten memory is noticed; the record runs again. The 26 local tests were not run against the cloud, because the free allowances never come back.
 
-**Used in all:** 66 conversation turns, 61 knowledge searches, 29 context searches, 1 memory search (our own count). One story costs 40 turns, 24 knowledge searches and 14 context searches.
+**Used before the run with real agents:** 66 conversation turns, 61 knowledge searches, 29 context searches, 1 memory search (our own count). One scripted story costs 40 turns, 24 knowledge searches and 14 context searches. The run with real agents added about as much; we did not count it.
 
 ### What is different in the cloud
 
@@ -131,4 +142,4 @@ So the Postgres copy has **not** run in Meko Cloud or on YugabyteDB. The cloud's
 
 ### Not tested in the cloud
 
-Roles and sharing: we invited nobody. Real agents. More than one computer: our lock and the hash of the last entry are files, so all agents must use the gate on one computer.
+Roles and sharing: we invited nobody. More than one computer: our lock and the hash of the last entry are files, so all agents must use the gate on one computer.

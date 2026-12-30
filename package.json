@@ -20,6 +20,7 @@
     "demo:cloud": "node demo/fair.js --cloud",
     "check:cloud": "node scripts/cloud-check.js",
     "real": "node demo/real.js",
+    "real:cloud": "node demo/real.js --cloud",
     "sql": "node demo/sql.js && node demo/pages.js",
     "pages": "node demo/pages.js"
   },

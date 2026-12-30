@@ -6,9 +6,10 @@ import { fromSaved } from '../src/record.js';
 import { here } from './setup.js';
 
 const PAGES = {
-  '.': [['real/audit.html', 'the run with real agents']],
-  cloud: [['../audit.html', 'the same story on local Meko'], ['../real/audit.html', 'the run with real agents']],
-  real: [['../audit.html', 'the scripted story'], ['../real-1/audit.html', 'our first run, with older rules']],
+  '.': [['real-cloud/audit.html', 'the run with real agents']],
+  cloud: [['../audit.html', 'the same story on local Meko'], ['../real-cloud/audit.html', 'the run with real agents']],
+  'real-cloud': [['../audit.html', 'the scripted story'], ['../real/audit.html', 'the run before, on local Meko']],
+  real: [['../real-cloud/audit.html', 'the newer run, on Meko Cloud'], ['../real-1/audit.html', 'our first run, with older rules']],
   'real-1': [['../real/audit.html', 'the newer run']],
 };
 for (const [folder, links] of Object.entries(PAGES)) {

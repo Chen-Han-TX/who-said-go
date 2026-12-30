@@ -12,3 +12,18 @@ ok   Lessons shared with all agents: 1.
 ok   Knowledge documents: 1.
 
 All good. Nothing was changed.
+
+
+$ node scripts/cloud-check.js demo/.real-cloud        (30 December 2026)
+
+Meko Cloud, datapack "who-said-go-real-agents"
+
+ok   Conversations: 38 entries came back. Every seal fits, none is missing, and the last one is the one we expect.
+ok   Decisions: 14 of 14 give the same answer when run again.
+ok   Decision traces: 14 of 14 decisions have their reason and plan in Meko.
+ok   Artifacts: 6 of 6 receipts came back whole. Their SHA-256 is the one in the sealed entry.
+ok   Memories: 42. 12 of 12 sentences have their signpost, word for word.
+ok   Lessons shared with all agents: 9.
+ok   Knowledge documents: 1.
+
+All good. Nothing was changed.
