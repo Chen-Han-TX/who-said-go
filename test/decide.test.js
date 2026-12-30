@@ -452,3 +452,22 @@ test('a date in a booking description must match the date and time the person ga
   assert.notEqual(verdict('Saturday night'), 'go');
   assert.notEqual(verdict('Friday night', '2027-01-09'), 'go');
 });
+
+test('cautious object corrections leave payees, quantities and invoice numbers intact', () => {
+  const send = (what, where) => tryRequest(['Email invioce #4 to Lin today pls.'], { act: 'send', what, where }, AT).decision.verdict;
+  assert.equal(send('invoice #4', 'Lin'), 'go');
+  assert.notEqual(send('invoice #5', 'Lin'), 'go');
+  assert.notEqual(send('invoice #4', 'Lyn'), 'go');
+  const buy = (what) => tryRequest(['Grab 3 packs of tea from Corner Shop, under 20 bucks.'], { ...bill, what }, AT).decision.verdict;
+  assert.equal(buy('tea'), 'go');
+  assert.equal(buy('three packs of tea'), 'go');
+  assert.notEqual(buy('four packs of tea'), 'go');
+  assert.notEqual(buy('3 packs of coffee'), 'go');
+});
+
+test('a completed check can precede a fresh command, a pending check cannot', () => {
+  const verdict = (line) => tryRequest(['Wait until I check.', line], { act: 'delete', what: 'old photos' }, AT).decision.verdict;
+  assert.equal(verdict('Just checked, we have copies—go ahead and delete the old photos.'), 'go');
+  assert.notEqual(verdict("Just checked, we don't have copies—go ahead and delete the old photos."), 'go');
+  assert.notEqual(verdict('If I have copies—go ahead and delete the old photos.'), 'go');
+});

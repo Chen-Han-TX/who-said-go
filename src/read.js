@@ -2,7 +2,7 @@
 // It is narrow on purpose: when a sentence is not clear, the result is "unclear", and unclear never allows anything.
 // Words that stop things are the other way round: they are read widely. "Hold off" and "it is cancelled" put earlier permissions on hold.
 
-import { ACTS, instructions } from './english.js';
+import { ACTS, instructions, itemTerm } from './english.js';
 const ACT_OF = new Map(Object.entries(ACTS).flatMap(([act, words]) => words.map((w) => [w, act])));
 export const ACT_NAMES = Object.keys(ACTS);
 
@@ -32,6 +32,17 @@ const clean = (s) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]
 export const stem = (w) => w.replace(/'s?$/, '').replace(/(?<=..)(?:ies)$/, 'y').replace(/(?<=...)(?<!s)s$/, '');
 export const words = (s) => (clean(s ?? '').match(/[a-z0-9][a-z0-9'-]*/g) ?? [])
   .filter((w) => !SMALL.has(w.replace(/'/g, ''))).map(stem).filter((w) => w.length > 1);
+
+// Unlike the loose keywords used to find a possible stop, matching a grant
+// must keep even one-digit counts and reference numbers.
+const counts = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
+export function scopeWords(s) {
+  return (clean(s ?? '').match(/[a-z0-9][a-z0-9'-]*/g) ?? []).flatMap((w) => {
+    if (/^\d+$/.test(w)) return [w];
+    if (counts.includes(w)) return [String(counts.indexOf(w))];
+    return words(w).map(itemTerm);
+  });
+}
 
 export function parseDay(text, now) {
   const t = clean(text);
@@ -218,7 +229,8 @@ function readClause(clause, { now, heardBy, agents = [] }) {
     const destination = /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1])
       || (phrases[i - 1] === 'with' && rule.acts.some((a) => ['share', 'agree', 'book'].includes(a)));
     const role = i > 0 && !thing && destination ? 'where' : 'what';
-    const either = phrases[i].split(/,|\band\b|\bor\b/).map(words).filter((p) => p.length);
+    const tokenize = rule.effect === 'allow' && role === 'what' ? scopeWords : words;
+    const either = phrases[i].split(/,|\band\b|\bor\b/).map(tokenize).filter((p) => p.length);
     if (either.length) rule.needs.push({ role, either });
   }
   // "Only napkins" and "Buy only napkins" filter an earlier grant.
@@ -245,13 +257,15 @@ function readClause(clause, { now, heardBy, agents = [] }) {
 }
 
 export function read(text, context) {
-  if (/[^\x20-\x7e\s]|"|(?:^|\s)'\w|\b(?:eur|gbp|cad|aud|sgd|jpy|cny|euros?|pounds?|yen)\b|[a-z]\$/.test(clean(text))) {
+  if (/[^\x20-\x7e\s—–]|"|(?:^|\s)'\w|\b(?:eur|gbp|cad|aud|sgd|jpy|cny|euros?|pounds?|yen)\b|[a-z]\$/.test(clean(text))) {
     return [{ effect: 'unclear', acts: [], needs: [], why: 'quoted words, unsupported characters or currency' }];
   }
   const rules = [];
   for (const clause of clauses(text).flatMap(instructions)) {
     if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)[.!]*$/.test(clause)) continue;
-    const rule = readClause(clause, context);
+    const rule = /[—–]/.test(clause)
+      ? { effect: 'unclear', acts: [], needs: [], why: 'I cannot separate the instructions' }
+      : readClause(clause, context);
     // "Cancel the cups" may mean an order that exists, or a permission. It does the first and holds the second.
     if (rule.effect === 'allow' && /^(?:please |you can |just )*cancel\b/.test(clause)) {
       const pay = mentionsMoney(clause);

@@ -25,7 +25,8 @@ function command(line) {
     .replace(/^give access to (.+?) (?:to|for) (.+)$/, 'share $1 with $2')
     .replace(/^give (.+?) (?:view |read )?access to (.+)$/, 'share $2 with $1')
     .replace(/^add (.+?) to (.+)$/, 'share $2 with $1')
-    .replace(/^(send|email|mail|text) ((?!the |a |an |my |our |your )[\w'-]+(?: [\w'-]+)?) (?:the|her|his|their) (.+)$/, '$1 $3 to $2')
+    .replace(/^(send|email|mail|text) ((?!the |a |an |my |our |your )[\w'-]+(?: (?!to |for |from |on |at )[\w'-]+)?) (?:the|her|his|their) (.+)$/, (_, verb, who, what) =>
+      verb + ' ' + what.replace(/\b(directions|route|map) to the /, '$1 ') + ' to ' + who)
     .replace(/^pay (?!for )([^,$]+?) (?:the )?(\$[\d,.]+) for (.+)$/, 'pay $3 to $1 for $2')
     .replace(/^(approve|sign|accept) ([\w-]+)'s (\$[\d,.]+) (.+)$/, '$1 $4 with $2 for $3');
 }
@@ -43,6 +44,10 @@ function withoutReason(line) {
 }
 
 export function instructions(clause) {
+  // An explicit new imperative can follow a completed check in the same
+  // utterance. Never cut away a condition, quote, negative or uncertainty.
+  const update = clause.match(/^((?:ok(?:ay)? |i )?(?:just )?(?:checked|heard back|confirmed|verified|fixed|finished)\b[^!?]*?)[,—–] *(go ahead (?:and )?.+)$/);
+  if (update && !uncertain.test(update[1]) && !/\b(?:wait|hold|can't|hasn't|isn't|won't|without|yet|whether|but)\b/.test(update[1])) clause = update[2];
   // A clear ban after background chatter stands on its own.
   let line = clause.replace(/^.*[,;] (?=(?:don't|dont|do not|never) (?:spend|pay|buy|order|send|publish|post|share|sign|book|delete)\b)/, '')
     .replace(/^(?:ok(?:ay)?|yeah|yes|sure|fine|anyway|oh and|also|actually)[, ]+/, '')
@@ -78,3 +83,17 @@ export function instructions(clause) {
   }
   return [command(line)];
 }
+
+// Corrections are confined to object nouns. Never edit a person, shop,
+// quantity or identifier, or compare arbitrary strings by similarity.
+const nouns = ['invoice', 'receipt', 'document', 'schedule', 'agreement', 'contract', 'estimate', 'newsletter', 'poster', 'folder', 'ticket'];
+const spelling = new Map();
+for (const noun of nouns) {
+  for (let i = 1; i < noun.length - 1; i++) {
+    const before = noun.slice(0, i), after = noun.slice(i + 1);
+    spelling.set(before + after, noun);
+    spelling.set(before + noun[i] + noun[i] + after, noun);
+    spelling.set(before + noun[i + 1] + noun[i] + after.slice(1), noun);
+  }
+}
+export const itemTerm = (w) => w === 'fix' || w === 'fixing' ? 'repair' : spelling.get(w) ?? w;

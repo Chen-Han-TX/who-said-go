@@ -1,6 +1,6 @@
 // The judge. A pure function: the same record and the same request always give the same answer.
 // No model, no search, no network. That is why a decision can be checked again months later.
-import { ACT_NAMES, read, words, inWords, mentionsMoney, parseDay } from './read.js';
+import { ACT_NAMES, read, words, inWords, mentionsMoney, parseDay, scopeWords } from './read.js';
 
 export const RULES = {
   damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
@@ -25,7 +25,7 @@ export const RULESET = 4;
 const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
 const addMoney = (a, b) => (Math.round(a * 100) + Math.round(b * 100)) / 100;
 const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
-const itemsOf = (s) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: words(t) })).filter((i) => i.words.length);
+const itemsOf = (s, tokenize = words) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: tokenize(t) })).filter((i) => i.words.length);
 const UNREAD = new Set(['I cannot tell what it allows', "it repeats someone else's words"]);
 const NEUTRAL = new Set(['hire', 'rental', 'booking', 'reservation', 'fee', 'payment', 'purchase', 'order', 'pack', 'box', 'copy', 'day']);
 const hasAll = (need, have) => need.every((w) => have.includes(w));
@@ -44,18 +44,31 @@ function fit(rule, a, used, at) {
   // A booking request may include the date in the item instead of a day field.
   const dated = a.ruleset >= 4 && rule.day && a.act === 'book'
     && a.what.match(/ (?:for|on) ((?:this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?: (?:at )?(morning|afternoon|evening|night|\d{1,2}(?::\d{2})? ?[ap]m))?$/i);
-  const what = itemsOf(dated ? a.what.slice(0, dated.index) : a.what);
+  const current = a.ruleset >= 4;
+  const what = itemsOf(dated ? a.what.slice(0, dated.index) : a.what, current ? scopeWords : words);
   const to = words(a.to);
   const everything = [...what.flatMap((i) => i.words), ...to];
   const misses = [];
   const add = (part, why) => misses.push({ part, why });
 
-  if (/[^\x20-\x7e]/.test(`${a.what}${a.to ?? ''}`)) add('thing', 'the name contains unsupported characters');
+  if (/[^\x20-\x7e’‘]/.test(`${a.what}${a.to ?? ''}`)) add('thing', 'the name contains unsupported characters');
   const acts = rule.acts;
   const actFits = acts.includes(a.act) || (a.act === 'pay' && acts.includes('book') && rule.limit !== undefined);
   if (!actFits) return { related: false, misses: [{ part: 'action', why: 'it is about another kind of action' }] };
 
-  const whatNeeds = rule.needs.filter((n) => n.role === 'what');
+  const whatNeeds = rule.needs.filter((n) => n.role === 'what').map((n) => {
+    if (!current) return n;
+    return { ...n, either: n.either.map((p) => {
+      // A bill can say "cups" for "3 packs of cups", but may not
+      // substitute a different count or pack size.
+      if (a.act === 'pay' && /^\d+$/.test(p[0]) && /^(pack|box|case)$/.test(p[1]) && p.length > 2
+        && !everything.some((w) => /^\d+$|^(pack|box|case)$/.test(w))) return p.slice(2);
+      // "Book the Hill Travel bus": the named provider may be in the
+      // destination field. Require the entire prefix before the object.
+      if (a.act === 'book' && to.length && p.length > to.length && to.every((w, i) => p[i] === w)) return p.slice(to.length);
+      return p;
+    }) };
+  });
   const whereNeeds = rule.needs.filter((n) => n.role === 'where');
   const place = ['publish', 'send', 'share', 'pay'].includes(a.act) ? to : to.length ? to : everything;
   let named = 0;
@@ -69,10 +82,13 @@ function fit(rule, a, used, at) {
   }
   // The other direction: the request must not carry more than the sentence does.
   if (!misses.length && !rule.anyWhat) {
-    const spoken = rule.needs.flatMap((n) => n.either);
+    const spoken = (current ? whatNeeds : rule.needs).flatMap((n) => n.either);
     // In English the last word says what a thing is: a "hall kitchen" is a kitchen, "blue paper cups" are cups.
     const head = (i) => i.words.filter((w) => !NEUTRAL.has(w) && !/^\d/.test(w)).at(-1);
     const flat = spoken.flat();
+    if (current && what.some((i) => i.words.some((w) => /^\d+$/.test(w) && !flat.includes(w)))) {
+      add('thing', 'the quantity or number differs');
+    }
     const extra = what.filter((i) => head(i) && !(flat.includes(head(i)) && spoken.some((p) => hasAll(p, i.words) || hasAll(i.words, p))));
     if (extra.length) add('thing', `the sentence does not name "${extra.map((e) => e.text).join('" or "')}"`);
   }
