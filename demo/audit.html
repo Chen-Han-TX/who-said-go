@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? Bake sale, scripted</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316201c'/%3E%3Cpath d='M7 16l6 6L25 9' fill='none' stroke='white' stroke-width='4'/%3E%3C/svg%3E"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? Bake sale, scripted</title><style>
 :root{--ink:#16201c;--soft:#5b6762;--line:#cfd6d2;--ground:#f3f5f4;--sheet:#fff;--voice:#1a3fb0;--mark:#dfe7ff;--go:#176b43;--ask:#8a5200;--no:#a92a1d;color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}html{scroll-padding-top:16px}
 body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
@@ -190,7 +190,7 @@ order by d.n</pre><p class="faint">$1 is this record. $2 is S1.</p></details>
 <p class="faint">This page runs no SQL. We ran these on Wednesday 30 December in PGlite 0.6.4, which is PostgreSQL 19.0 compiled to WebAssembly, and saved the answers. We have not run them in Meko Cloud or YugabyteDB yet.</p></section>
 
 <section class="wide check"><h2>Can you trust this page?</h2><ul>
-<li>No entry in this file was changed, dropped or moved since it was signed. There are 39. <a href="#sealbox">Check it yourself</a>.</li>
+<li>All 39 signed entries match the keys, order and last entry supplied with this file. <a href="#sealbox">Check it yourself</a>.</li>
 <li><strong>What the seals can't show:</strong> whether the whole file was swapped for another one, keys included, or for an older copy. For that, compare the fingerprint of the last entry with one you got earlier, such as on the printed report: <span class="print">1990 e7c4 a9f0 dd96 20d0 34cd 5c7c f01b</span></li>
 <li>All 14 decisions come out the same when the rules run again: same answer, same rule, same sentence. This uses the reading of Maya's sentences that was saved and sealed with them. It does not prove that the reading was right.</li>
 <li>Today's code also reads all 4 of Maya's own sentences the same way as on that day. Answers are tied to their question and are not read.</li>
@@ -253,7 +253,7 @@ if(mine!==round)return;
 say.textContent='';
 const line=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;say.append(x)};
 if(problems.length){say.className='broken';line('strong',problems[0]);line('p',problems.slice(1).join(' ')+' With a record like this, the rules allow nothing until a person has looked.')}
-else{say.className='ok';line('strong','All '+seen.size+' seals fit.');line('p','No entry in this file was changed, dropped or moved since it was signed. The '+sentences+' sentences shown under '+D.person+"'s name are the signed ones."+(unsealed?' '+unsealed+' message without a seal is not counted.':''));
+else{say.className='ok';line('strong','All '+seen.size+' seals fit.');line('p','The signed sequence matches the keys and last entry supplied with this file. The '+sentences+' sentences shown under '+D.person+"'s name are the signed ones."+(unsealed?' '+unsealed+' message without a seal is not counted.':''));
 line('small','Checked by your own browser just now.')}
 el('tamper').hidden=false;field.classList.toggle('changed',changed!==null&&changed!==D.words);el('restore').hidden=changed===null||changed===D.words}
 el('sealcheck').onclick=()=>{field.value=D.words;check(null,true)};

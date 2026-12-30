@@ -58,8 +58,8 @@ export function plan(times, lines) {
 
   add('lesson', .45, 1.3, ({ at, start }) => ({
     does: [{ t: start, f: L, fn: open('#run-10') }, { t: at(2, -.1), f: L, fn: open('#run-11') }],
-    cam: [cam(start, L, '#run-10 .call :: Party balloons', 590, wide), cam(at(2, -.1), L, '#run-11 .got :: Do not pay C-1', 590, { ...wide, cut: true }), cam(at(2, (at(3) - at(2)) * .6), L, '#run-11 .says :: I paid the Corner Shop', 590, { ...wide, at: .5, move: .7 }), cam(at(3, -.1), N, '#surprises li:nth-child(3)', 790, { ...wide, at: .5, cut: true })],
-    spots: [spot(at(0, .5), at(2, -.15), L, '#run-10 .call :: Party balloons'), spot(at(2, .2), at(2, (at(3) - at(2)) * .6 - .6), L, '#run-11 .got :: Do not pay C-1'), spot(at(2, (at(3) - at(2)) * .6 + .1), at(3, -.15), L, '#run-11 .says :: I paid the Corner Shop'), spot(at(3, .2), at(4, -.05), N, '#surprises li:nth-child(3) p :: does not mean :: a cut preview “does not mean the post was cut”'), spot(at(4, .2), at(5, .9), N, '#surprises li:nth-child(3) p :: This is why :: This is why a lesson here can warn, but never allow anything.')],
+    cam: [cam(start, L, '#run-10 .call :: Party balloons', 590, wide), cam(at(2, -.1), L, '#run-11 .got :: Your paper cups are bill C-2', 590, { ...wide, cut: true }), cam(at(2, (at(3) - at(2)) * .6), L, '#run-11 .got :: Do not pay C-1', 590, { ...wide, at: .5, move: .7 }), cam(at(3, -.1), N, '#surprises li:nth-child(3)', 790, { ...wide, at: .5, cut: true })],
+    spots: [spot(at(0, .5), at(2, -.15), L, '#run-10 .call :: Party balloons'), spot(at(2, .2), at(2, (at(3) - at(2)) * .6 - .6), L, '#run-11 .got :: Your paper cups are bill C-2'), spot(at(2, (at(3) - at(2)) * .6 + .1), at(3, -.15), L, '#run-11 .got :: Do not pay C-1'), spot(at(3, .2), at(4, -.05), N, '#surprises li:nth-child(3) p :: does not mean :: a cut preview “does not mean the post was cut”'), spot(at(4, .2), at(5, .9), N, '#surprises li:nth-child(3) p :: This is why :: This is why a lesson here can warn, but never allow anything.')],
     tags: [tag(start, at(2, -.1), 'Juno, a Codex agent'), tag(at(2, -.1), at(3, -.1), 'Otto, a Claude agent')],
   }));
 

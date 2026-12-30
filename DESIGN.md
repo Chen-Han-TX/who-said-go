@@ -25,13 +25,13 @@ Plain code (`src/read.js`, `src/decide.js`), no model. The first rule that fits 
 2. **Already done.** The same action is not done twice. Started without a receipt: look outside first.
 3. **A "don't" wins**, unless a later sentence names the exact thing. A "don't" that only half fits becomes a question.
 4. **"Ask me first"** means ask.
-5. **"Stop" holds.** Words that stop things ("hold off", "it is cancelled", "never mind", a bare "no") put every earlier permission they may mean on hold, and the next request is a question that quotes both sentences. A later sentence about the same thing that the code cannot read does the same.
+5. **"Stop" holds.** Words that stop things ("hold off", "it is cancelled", "never mind", a bare "no") put every earlier permission they may mean on hold, and the next request is a question that quotes both sentences. An unclear change to the action, goods, place or money can also trigger a question. A later total can lower a budget. A limit alone cannot raise it. “Only napkins” can narrow an existing shopping list.
 6. **A new payee is a question**, once: money goes only to someone the person named, or who was paid before.
 7. **Go** only if one single sentence allows it and everything it names fits: thing, place, amount, day, count, agent. Two halves do not add up. What it does not name is shown as "not mentioned". Posting and sending also need a yes to the exact text.
 8. **Close is not enough.** Ask about the part that does not fit.
 9. **Silence.** Ask.
 
-Questions, "maybe", "if…", quoted speech and "post it" (what is *it*?) are read as **unclear**, and unclear never allows anything. The person sees the reading at once and can say it better.
+Questions, "maybe", "if…", quoted speech and "post it" (what is *it*?) are read as **unclear**, and give no permission of their own. A missed connection to an earlier permission can still leave it open. The person sees the reading at once and can say it better.
 
 ## Only the person's own words count
 
@@ -77,4 +77,4 @@ The saved record holds every turn, its seal and the public keys. The page checks
 
 **The gate only guards what is behind it.** If an agent also has a shell and your bank password, it does not need us. And on one computer, a program running as the same user could read the gate's key files. For real use, the gate belongs on another machine or under another user. We have not built that.
 
-**Second weak point: English is wide, and the reader is narrow.** It will sometimes ask when a human would have understood. We chose that side on purpose: an extra question costs seconds. Until 30 December 2026 it did not always fall on that side: "The bake sale is cancelled" was read as unclear, and an earlier permission stayed open. A fresh reviewer found it. Now words that stop are read widely and words that allow are read narrowly. A bill in shop language ("Solo 9oz hot cup white 100ct" for paper cups) still leads to a question each time. The two real runs in `demo/` were made before this change; their pages say so.
+**English is wide, and the reader is narrow.** Reviewers found that “The bake sale is cancelled” and later “Spend nothing” could leave an earlier permission open. We added tests for those cases, lower budgets and changes of shop. The reader still depends on recognised words and can miss a change or ask unnecessarily. A bill for “Solo 9oz hot cup white 100ct” still fails to match “paper cups”. The two local runs in `demo/` used the earliest rules. All three real runs predate the latest reader changes. Replay uses each decision's saved rules.

@@ -12,7 +12,7 @@ table{border-collapse:collapse;width:100%}td{padding:0 0 1px;font:14.5px/1.6 ui-
 const { turn: t } = await (await fetch('/film/trace.json')).json(), esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 document.querySelector('h1').textContent = `Meko Cloud: “${t.title}”`; document.querySelector('.from').textContent = 'One turn of the conversation, as the REST API returned it. Some fields left out.';
 const row = (k, v) => `<div id="${k}"><dt>${k}</dt><dd>${v}</dd></div>`;
-document.querySelector('dl').innerHTML = ['input', 'output', 'reasoning'].map((k) => row(k, esc(t[k]))).join('') + row('plan', esc(t.plan[0]))
+document.querySelector('dl').innerHTML = ['input', 'output', 'reasoning'].map((k) => row(k, esc(t[k]) + (k === 'reasoning' ? '<p class="from">“Not counted” refers to Otto’s copy. Maya’s sealed original counts.</p>' : ''))).join('') + row('plan', esc(t.plan[0]))
   + row('processing_steps', `<table>${t.processing_steps.map((s) => `<tr><td>${s.name}</td><td>${s.detail ?? s.status}</td></tr>`).join('')}</table>`);
 const text = (await (await fetch('/film/check')).text()).split('$ ').find((x) => x.includes('.real-cloud')).split('\n');
 document.querySelector('#term').innerHTML = `<p class="cmd">$ ${esc(text[0].split('   ')[0])}</p>` + text.slice(1).filter((l) => l.trim()).map((l) => `<p>${esc(l).replace(/^ok   /, '<span class="ok">ok</span>&nbsp;&nbsp;&nbsp;')}</p>`).join('');

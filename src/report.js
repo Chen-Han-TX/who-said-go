@@ -1,5 +1,5 @@
 // The short report: for someone who was not there and does not work with computers. Made only from the record, ready to print.
-import { answerTo, blockedLine, compare, count, dayName, deedWords, esc, isCopy, pending, status, the, thing, time, usd, vendor, whatThisIs } from './tell.js';
+import { ICON, answerTo, blockedLine, compare, count, dayName, deedWords, esc, isCopy, pending, status, the, thing, time, usd, vendor, whatThisIs } from './tell.js';
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -37,7 +37,7 @@ export function report(h) {
   const resumed = done.filter((d) => d.actor && d.actor !== d.agent);
   const people = agents.map((a) => (vendor(h, a) ? `${a} (${vendor(h, a)})` : a)).join(', ');
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Report: what the AI agents did for ${esc(person)}</title><style>${CSS}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${ICON}<meta name="viewport" content="width=device-width,initial-scale=1"><title>Report: what the AI agents did for ${esc(person)}</title><style>${CSS}</style></head><body><main>
 <h1>What the AI agents did for ${esc(person)}, and who allowed it</h1>
 <p class="sub">${esc(h.config.name.replace(/ \d+$/, ''))}. ${esc(days.length > 1 ? `${days[0]} to ${days.at(-1)}` : days[0])}, ${h.entries.length ? new Date(h.entries.at(-1).at).getUTCFullYear() : 'No dated entries'}. Agents: ${esc(people)}. Times are UTC.</p>
 ${kind ? `<p class="kind"><strong>${kind[0]}</strong> ${esc(kind[1])}</p>` : ''}
@@ -50,7 +50,7 @@ ${unknown.length ? `<h2>Outcome unknown</h2><ul>${unknown.map((d) => `<li>${esc(
 ${not.length ? `<h2>Not done through the gate</h2>${table(['', 'What an agent wanted', 'Why it did not happen'], not.map((d) => row(d, [`${esc(d.agent)} wanted to ${esc(deedWords(d.action))}${d.rule === 'repeat' ? ' again' : ''}.${status(d, h).answer?.yes ? ` <strong>${esc(person)} said yes, and nobody has used it.</strong>` : ''}`, whyNot(d, h)])))}` : ''}
 ${h.blocked.length || books?.refused.length ? `<h2>Stopped at the door</h2><ul>${h.blocked.map((b) => `<li>${esc(blockedLine(b, h))}</li>`).join('')}${(books?.refused ?? []).map((r) => `<li>${esc(r.from === 'unknown' ? 'Someone' : r.from)} went to the bank directly and tried to ${esc(r.tried)}${r.body?.bill ? ` bill ${esc(r.body.bill)}` : ''}. The bank refused. This comes from the bank's own list.</li>`).join('')}</ul>` : ''}
 <section class="keep"><h2>How this was checked</h2><ul>
-<li>${h.damage ? `<strong>${esc(h.damage)}</strong>` : `The record has ${h.entries.length} entries. Each has a number and a seal. None was changed, dropped or moved since it was signed.`}</li>
+<li>${h.damage ? `<strong>${esc(h.damage)}</strong>` : `All ${h.entries.length} signed entries match the keys, order and last entry supplied with this file.`}</li>
 <li>Only words with ${esc(person)}'s own seal count as permission. E-mails, web pages and other agents do not.${h.forged.length ? ` ${count(h.forged.length, 'message')} used ${esc(person)}'s name without the seal and ${h.forged.length === 1 ? 'was' : 'were'} not counted: <q class="plain">${h.forged.map((f) => esc(f.words)).join('</q>, <q class="plain">')}</q>` : ''}</li>
 <li>Decisions follow fixed rules. We ran the rules again, with the reading of ${esc(person)}'s sentences that was saved on the day: ${same} of ${h.replay.length} decisions came out the same.</li>
 ${h.proof?.head?.hash ? `<li>Fingerprint of the last entry: <strong>${esc(h.proof.head.hash.slice(0, 32).replace(/(.{4})(?=.)/g, '$1 '))}</strong>. Keep this paper. If the file is ever swapped, its fingerprint will be another one.</li>` : ''}</ul>

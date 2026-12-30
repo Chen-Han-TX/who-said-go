@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { heardLine } from './tell.js';
 import { Meko } from './meko.js';
 import { inWords, words } from './read.js';
 import { RULESET, answerRules, checkAction, decide, describe, listedPrice, statement } from './decide.js';
@@ -196,7 +197,7 @@ export class Book {
       const body = { kind: 'decision', id, by: 'judge', at, agent: action.agent, action, ...verdict, ...around, ...(book.damage ? { damage: book.damage } : {}) };
       return this.append(book, action.agent, body, {
         input: `May I ${describe(action)}?`, output: `${verdict.verdict.toUpperCase()}. ${verdict.say}`, plan: next,
-        reasoning: [`Rule: ${verdict.rule}.`, ...verdict.steps.map((s) => `${s.sentence} ${s.result}: ${s.why}`), ...around.heard.map((h) => `Not counted, ${h.from}: "${h.words}"`)].join('\n'),
+        reasoning: [`Rule: ${verdict.rule}.`, ...verdict.steps.map((s) => `${s.sentence} ${s.result}: ${s.why}`), ...around.heard.map((h) => heardLine(h, { config: this.config, sentences: book.record.sentences }))].join('\n'),
       }, loadKey(this.dir, 'judge'));
     });
   }

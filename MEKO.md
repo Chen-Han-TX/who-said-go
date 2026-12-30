@@ -17,10 +17,10 @@ node scripts/probe-meko.js                       # tries every feature below, th
 | **Conversations** | One conversation for the person, one per agent. Every sentence, decision and receipt is a turn. This is the record that decides. | `append()` and `load()` in `src/book.js` | `node bin/whosaidgo.js trace --dir demo/.book` |
 | **Decision traces** | Each decision turn carries `reasoning` (which sentence, which rule) and `plan` (next steps). Meko adds its own call log: what was looked up just before. | `ask()`, `lookups()` in `src/book.js` | `lookups` in `demo/history.json`; REST output below |
 | **Memories** | A signpost for each sentence, and each claim by someone else (`kind: heard`), so agents find them by meaning. | `remember()`, `heard()` | `scripts/meko.sh cli search "what did Maya say about cups" --datapack <name>` |
-| **Learnings** | A lesson from one agent, promoted with `memory_promote`, so other agents see it in the shared knowledge. | `learn()`, `lookUp()` | Codex wrote that the board shows 120 characters, and Claude looked it up. First run (`demo/real-1`): Claude then wrote 110. Second run (`demo/real`): Claude wrote 152 anyway, and was cut. Third run, in the cloud (`demo/real-cloud`): Codex warned about a balloon bill, and Claude paid the right two |
+| **Learnings** | A lesson from one agent, promoted with `memory_promote`, so other agents see it in the shared knowledge. | `learn()`, `lookUp()` | Codex wrote that the board shows 120 characters, and Claude looked it up. First run (`demo/real-1`): Claude then wrote 110. Second run (`demo/real`): Claude wrote 152 anyway, and was cut. Third run, in the cloud (`demo/real-cloud`): Claude read the shop's correction and checked C-2 and C-3 before seeing the balloon warning from Codex. We cannot tell whether the lesson changed anything. The board lesson did not reach Pip |
 | **Knowledge** | The hall's price list. Every payment is compared with it. A bill above the list turns a go into a question. | `withPrice()` in `src/book.js`, `listedPrice()` in `src/decide.js` | All real runs, D1: bill $150, list $120 |
 | **Artifacts** | Each receipt, exactly as the bank or board gave it. The SHA-256 is in our sealed entry. | `keep()`, `finish()` in `src/gate.js` | `GET /api/v1/datapacks/<id>/artifacts` |
-| **Resume after a crash** | The open action is in the shared record, so an agent from another vendor can finish it. | `lookOutside()` in `src/gate.js` | All real runs, D3: Codex was cut off while paying, Claude found the payment |
+| **Resume after a crash** | The open action is in the shared record, so an agent from another vendor can finish it. | `lookOutside()` in `src/gate.js` | All real runs, D3: we told Claude about the interruption. Claude checked the record and found the payment at the bank |
 | **Datapack** | One per project. | `Book.create()` | `scripts/meko.sh cli datapacks` |
 
 In all three real runs, two vendors (Claude Code 2.1.345 and codex-cli 0.180.0) shared one datapack through our MCP server. They did not talk to Meko directly.
@@ -34,6 +34,8 @@ Real decision trace from the demo (REST, shortened):
  "plan": ["start D12", "do it", "report the receipt for D12"],
  "calls": [{"tool": "memory_search", "ms": 15, "memory_n": 8, "ok": true}]}
 ```
+
+The real session logs give elapsed seconds per session. The scripted records include milliseconds for individual Meko calls in `lookups`. Neither gives full latency or token cost per turn.
 
 ## Meko and Postgres
 
@@ -86,7 +88,7 @@ Points 3, 4 and 5 are why a sentence needs the person's own seal. See [DESIGN.md
 
 On 30 December 2026, with a Free account and an API key, through `https://mcp.mekodata.ai/mcp` (Meko MCP 3.2.4, 49 tools). The same code runs on both. `isCloud()` in `src/meko.js` asks for the tool list once: only local Meko has `knowledgebase_upload_file`.
 
-**Real agents, once, in one datapack** (`npm run real:cloud`, 12 sessions, 12 minutes). Claude and Codex shared one memory in the cloud, through our MCP server. Codex was cut off while paying. Claude read in the cloud that the payment had started, asked the bank, and did not pay again. The page: `demo/real-cloud/audit.html`.
+**Real agents, once, in one datapack** (`npm run real:cloud`, 12 sessions, 12 minutes). Claude and Codex shared one memory in the cloud, through our MCP server. We stopped Codex while it was paying and told Claude the hall payment had been interrupted. Claude checked the shared record, saw D3 had started without a receipt and asked the bank. It did not pay again. The page: `demo/real-cloud/audit.html`.
 
 | Read back from the cloud | Real agents |
 |---|---|

@@ -6,11 +6,13 @@ Who Said Go makes every agent ask first: *which sentence allows this?* It answer
 
 ![The audit page. One changed word, and the seal check in the browser turns red.](docs/audit.png)
 
-**[Watch the film, 3 minutes](https://youtu.be/o-XM0KgsZJ8)** · **[Open the record of the real run](https://chen-han-tx.github.io/who-said-go/demo/real-cloud/audit.html)** · **[Open the scripted story](https://chen-han-tx.github.io/who-said-go/demo/audit.html)**
+**[Watch the film, 3:24](https://youtu.be/o-XM0KgsZJ8)** · **[Open the record of the real run](https://chen-han-tx.github.io/who-said-go/demo/real-cloud/audit.html)** · **[Open the scripted story](https://chen-han-tx.github.io/who-said-go/demo/audit.html)**
 
 ## See it now
 
-The two pages above run in your browser, with nothing to install. The same files are in this folder:
+Choose **Type your own sentence** at the top of either audit page. Edit the bill, then add “Spend nothing.” or “Only napkins, please.” This runs the current reader in your browser, without Meko or signatures. Nothing is sent or saved.
+
+The same pages are in this folder:
 
 | | Real agents | Scripted story |
 |---|---|---|
@@ -25,9 +27,11 @@ Press **Check all seals** on the audit page, then change one word. We tried this
 
 We ran the real story three times, and kept all three. `demo/real-1/` and `demo/real/` ran on local Meko, with older and looser rules.
 
-The people, the shops and the money are invented. In the real run we wrote the jobs and Maya's lines, her answers too, before it started; everything the agents say and do is their own. The scripted story also shows what no real agent did in our run: paying for something else, and going around the gate.
+The people, the shops and the money are invented. We wrote the jobs, Maya's lines and her answers in advance. The system prompt told the agents to ask through `may_i` and share lessons with `learned`. They chose the tool calls and wrote their replies. The scripted story also shows what no real agent did in our run: paying for something else, and going around the gate.
 
-Every record carries its seals and public keys. The check shows whether an entry was changed, dropped or moved since it was signed. It cannot show whether the whole file was swapped, keys included. You can also run it from the command line. You need [Node](https://nodejs.org) 22.13 or newer, and no other packages:
+Two details about the film. We told Claude that the hall payment had been interrupted. It checked the record and asked the bank for the receipt. At 2:11, the balloon warning reached Claude after the shop had already named the right bills. We cannot tell whether the warning changed the outcome.
+
+Every record carries seals, public keys and a reference to the last entry. The check verifies the signed content, order and number of entries against those supplied values. It cannot establish where the file came from or whether someone supplied an older copy or replaced the whole file, keys included. You can also run it from the command line. You need [Node](https://nodejs.org) 22.13 or newer, and no other packages:
 
 ```sh
 node bin/whosaidgo.js check --from demo/real-cloud/history.json
@@ -92,6 +96,6 @@ Each agent gets the MCP server `node bin/whosaidgo.js mcp` with its own `WHOSAID
 
 The only outside we have connected is the small demo town in `demo/town.js`. A real bank or mail server needs its own adapter with the same six functions as `src/outside.js`.
 
-It reads plain English, and it is careful. “Buy paper cups” does not cover a bill that says “Solo 9oz hot cup white 100ct”: you get a question instead. With real shop wording there would be many such questions.
+The reader recognises a limited set of English instructions. A lower total can narrow a permission. “Only napkins” can narrow a shopping list. If the reader spots an unclear change to the action, goods, shop or budget, it asks about both sentences. It can miss unfamiliar wording or ask about harmless changes. “Buy paper cups” does not cover a bill that says “Solo 9oz hot cup white 100ct”: you get a question instead. With real shop wording there would be many such questions.
 
 How it works: [DESIGN.md](DESIGN.md). What we use from Meko, and what we found: [MEKO.md](MEKO.md). License: [Apache-2.0](LICENSE).

@@ -5,7 +5,7 @@ import { Book } from '../src/book.js';
 import { describe } from '../src/decide.js';
 import { page } from '../src/page.js';
 import { fromSaved } from '../src/record.js';
-import { compare } from '../src/tell.js';
+import { compare, heardLine } from '../src/tell.js';
 import { report } from '../src/report.js';
 
 const HELP = `Who Said Go: every action an agent takes leads back to a sentence you said.
@@ -70,11 +70,11 @@ async function passphrase() {
 }
 
 const SIGN = { go: 'GO', no: 'NO', ask: 'ASK' };
-function showVerdict(d) {
+function showVerdict(d, history) {
   console.log(`${SIGN[d.verdict]}  ${d.id ? `${d.id}  ` : ''}${d.say}`);
   if (d.question) console.log(`    Ask: ${d.question}`);
   for (const s of d.steps) console.log(`    ${s.sentence} ${s.result}: ${s.why}`);
-  for (const h of d.heard ?? []) console.log(`    Not counted, ${h.from}: "${h.words}"`);
+  for (const h of d.heard ?? []) console.log(`    ${heardLine(h, history)}`);
   for (const l of d.lessons ?? []) console.log(`    Worth knowing (${l.by}): ${l.words}`);
   for (const w of d.warnings ?? []) console.log(`    Warning, ${w.kind} in Meko: "${w.now}"`);
 }
@@ -110,18 +110,19 @@ const commands = {
   async learn() { await book.learn({ agent: o.agent, words: rest.join(' ') }); return 'Every agent can see this now.'; },
   async 'add-document'() { const d = await book.addDocument(o.agent, rest[0]); return `${d.name} is in the shared knowledge.`; },
   async trace() {
-    const { deeds, sentences } = await history();
+    const record = await history();
+    const { deeds, sentences } = record;
     for (const d of rest[0] ? deeds.filter((x) => x.id === rest[0]) : deeds) {
       const s = sentences.find((x) => x.id === d.sentence);
       console.log(`${d.id}  ${d.state.toUpperCase()}  ${d.agent}: ${describe(d.action)}`);
       console.log(s ? `    ${s.id}, ${s.at.slice(0, 16).replace('T', ' ')}, said by ${s.by}${s.heardBy && s.heardBy !== 'the person' ? ` to ${s.heardBy}` : ''}: "${s.words}"` : `    ${d.say}`);
-      if (rest[0]) showVerdict(d);
+      if (rest[0]) showVerdict(d, record);
     }
   },
   async check() {
     const h = await history();
     const wrong = h.replay.filter((r) => !r.same);
-    console.log(h.damage ? `Damage: ${h.damage}` : `${h.entries.length} entries match the supplied keys and last entry. Their source and completeness are unverified.`);
+    console.log(h.damage ? `Damage: ${h.damage}` : `${h.entries.length} entries match the supplied keys and last entry. The signed sequence has no gaps. This cannot tell who supplied the file or whether it was replaced or rolled back.`);
     for (const f of h.forged) console.log(`Unverified message under the name "${f.name}": "${f.words}"`);
     console.log(wrong.length ? `Different now: ${wrong.map((r) => r.id).join(', ')}` : `${h.replay.length} decisions run again: verdict, rule and sentence match using saved rules.`);
     const outside = compare(h);

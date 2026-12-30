@@ -74,6 +74,13 @@ export function blockedLine(b, h) {
 
 export const isCopy = (x, h) => x.from.startsWith(h.config.person) && h.sentences.some((s) => x.words.includes(s.words));
 
+export function heardLine(x, h) {
+  if (h && isCopy(x, h)) return `Only the sealed original counts. ${x.by ?? 'An agent'}'s copy of ${h.config.person}'s words: "${x.words}"`;
+  return `Not counted, ${x.from}: "${x.words}"`;
+}
+
+export const ICON = `<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316201c'/%3E%3Cpath d='M7 16l6 6L25 9' fill='none' stroke='white' stroke-width='4'/%3E%3C/svg%3E">`;
+
 // How a sentence came into the record. In a real run no agent heard it: we typed it in before or between the sessions.
 export function howHeard(s, h) {
   const { person } = h.config;
@@ -91,7 +98,7 @@ export function whatThisIs(h) {
   if (h.run.kind === 'script') return ['Scripted agents.', `The ${h.config.agents.length} agents here are a script, so this story always plays the same way. The people, the shops and the money are invented. The record is real: every entry was written to a real Meko and read back.`];
   const groups = Object.entries(Object.groupBy(Object.keys(h.run.vendors), (a) => h.run.vendors[a])).map(([v, names]) => `${names.join(' and ')} are ${MAKER[v] ?? v}`);
   const cut = h.run.runs.filter((r) => r.killed).map((r) => r.n);
-  return ['Real agents.', `${groups.join('. ')}. They worked on ${dayName(h.run.runs[0].at)}, in ${h.run.runs.length} short sessions, and we did not help them while they worked. We wrote the jobs, ${h.config.person}'s sentences and her answers before the run, and typed the answers in between two sessions${cut.length ? `, and we cut off session ${cut.join(' and ')} on purpose` : ''}. The shops and the money are invented.${h.run.about ? ` ${h.run.about}` : ''}`];
+  return ['Real agents.', `${groups.join('. ')}. They worked on ${dayName(h.run.runs[0].at)}, in ${h.run.runs.length} short sessions. We wrote the jobs and ${h.config.person}'s lines in advance, then entered her answers between sessions. Our prompt told agents to ask through may_i and share lessons with learned.${cut.length ? ` We cut off session ${cut.join(' and ')} on purpose.` : ''} The shops and the money are invented.${h.run.about ? ` ${h.run.about}` : ''}`];
 }
 
 // What the outside says happened, next to what our record says. The bank does not know our record, and it keeps its own list.

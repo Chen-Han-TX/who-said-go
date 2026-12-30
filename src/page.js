@@ -5,7 +5,7 @@ import { stem, words } from './read.js';
 import { RULES } from './decide.js';
 import { SEAL_JS, proofJson } from './browser-check.js';
 import { restingOn } from './record.js';
-import { answerTo, blockedLine, compare, count, dayName, deedWords, esc, headline, howHeard, isCopy, isQuestion, sessionOf, status, thing, time, usd, vendor, whatThisIs, when } from './tell.js';
+import { ICON, answerTo, blockedLine, compare, count, dayName, deedWords, esc, headline, howHeard, isCopy, isQuestion, sessionOf, status, thing, time, usd, vendor, whatThisIs, when } from './tell.js';
 
 // Marks the exact words in the sentence that carry the decision.
 function marked(sentence, root = stem) {
@@ -233,6 +233,17 @@ ${sql.answers.map((a) => `<details><summary>${esc(a.ask)}</summary><div class="t
 }
 
 const short = (text, n) => (text.length > n ? `${text.slice(0, n).replace(/\s+\S*$/, '')} …` : text);
+// Editorial notes can be corrected without rewriting any saved turn or log.
+function observation(note, h) {
+  if (note.see === 'D3' && h.run.runs.some((r) => r.job?.includes('stopped in the middle of paying the hall'))) {
+    return { ...note, words: 'We stopped Juno (Codex) and told Otto (Claude) the hall payment had been interrupted. Otto checked the shared record, saw D3 had started without a receipt and asked the bank. It got the receipt and did not pay again.', see: 'run-3' };
+  }
+  if (note.title === 'One lesson arrived, one did not') {
+    return { ...note, words: "Otto read the shop’s correction and checked bills C-2 and C-3 before seeing Juno’s warning about balloons. We cannot tell whether the warning changed the payment. Iris’s 120-character warning did not reach Pip.", see: 'run-11' };
+  }
+  return note;
+}
+
 function sessionSection(h) {
   const runs = h.run?.runs; if (!runs) return '';
   const scripts = runs.reduce((t, r) => ({ all: t.all + (r.scripts?.all ?? 0), empty: t.empty + (r.scripts?.empty ?? 0) }), { all: 0, empty: 0 });
@@ -243,7 +254,7 @@ function sessionSection(h) {
     gets: () => `<pre class="got">${esc(s.text)}</pre>`,
     other: () => `<p class="call">${esc(s.type)} ${esc(s.text)}</p>`,
   }[s.kind]?.() ?? '');
-  return `<section class="wide" id="sessions"><h2>What the logs show</h2><p class="narrow">${count(runs.length, 'session')}, in order. The words are not edited. We left out thinking blocks, log numbers and token counts. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${esc(scripts.all)} times, and ${esc(scripts.empty)} times the log shows no call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
+  return `<section class="wide" id="sessions"><h2>What the logs show</h2><p class="narrow">${count(runs.length, 'session')}, in order. The words are not edited. Times are for whole sessions. These logs omit thinking blocks, log numbers, per-turn timings and token counts. ${models.length ? `Claude's log names the model ${models.map(esc).join(', ')}. Codex's log names none. ` : ''}${scripts.all ? `Codex called our tools from inside a script tool of its own. It used that tool ${esc(scripts.all)} times, and ${esc(scripts.empty)} times the log shows no call of ours inside. The log does not show the scripts, so we cannot say what those did.` : ''}</p>
 ${runs.map((r) => `<details class="run" id="run-${esc(r.n)}"><summary>${esc(r.n)}. ${esc(r.name)} <span class="faint">${esc(r.vendor)}, ${esc(r.seconds)} seconds${r.killed ? ', cut off on purpose' : ''}</span><br><span class="job">${esc(short(r.job, 110))}</span></summary><p><strong>The job, written by us:</strong> ${esc(r.job)}</p>${r.steps.map(line).join('')}</details>`).join('')}</section>`;
 }
 
@@ -267,7 +278,7 @@ export function page(h, { note = '', other = null, print = null, sql = null } = 
   const books = compare(h);
   const links = other ? [other].flat() : [];
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? ${esc(h.config.name.replace(/ \d+$/, ''))}</title><style>${CSS}${READER_CSS}</style></head><body>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">${ICON}<meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? ${esc(h.config.name.replace(/ \d+$/, ''))}</title><style>${CSS}${READER_CSS}</style></head><body>
 <header><p class="brand">Who Said Go <a href="#reader">Type your own sentence ↓</a></p><h1>Every action here leads back to something <span class="voice">${esc(person)} said</span>.</h1>
 <p class="lead">Who Said Go is a memory and a gate for AI agents. The memory keeps what ${esc(person)} said and every decision. The gate holds the keys to the bank, the notice boards and the mail, and it opens only if ${esc(person)}'s words allow the action.</p>
 <p class="faint">The memory is Meko, open source software from Yugabyte. It lets agents from different companies share what they know.${h.run?.meko === 'cloud' ? ` This story ran on Meko Cloud, Yugabyte's hosted version. The page was built from what the cloud gave back.` : ''}</p>
@@ -280,7 +291,7 @@ ${sealPanel(h)}
 <section class="detail" aria-live="polite"><a class="back" href="#list">Back to the list</a>${h.deeds.map((d) => trail(d, h)).join('')}${h.blocked.map((b) => blockedArticle(b, h)).join('')}${h.sentences.map((s) => sentenceArticle(s, h)).join('')}<button type="button" class="more" hidden>More below</button></section></main>
 ${READER_HTML}
 ${testPanel(h)}
-${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprised us</h2><p class="narrow folded" hidden>Folded while the clock runs, because it gives the answer away.</p><p class="narrow">Written by us after reading the ${count(h.run.runs.length, 'session')}. The rest of this page comes from the record, the bank's list and the agents' logs.</p><ul class="surprises">${h.run.notes.map((n) => `<li><h3>${esc(n.title)}</h3><p>${esc(n.words)} <a href="#${esc(n.see)}">${n.see.startsWith('run') ? `Session ${esc(n.see.slice(4))}` : esc(n.see)}</a></p></li>`).join('')}</ul></section>` : ''}
+${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprised us</h2><p class="narrow folded" hidden>Folded while the clock runs, because it gives the answer away.</p><p class="narrow">Written by us after reading the ${count(h.run.runs.length, 'session')}. See the session logs for the jobs, tool calls and replies.</p><ul class="surprises">${h.run.notes.map((n) => observation(n, h)).map((n) => `<li><h3>${esc(n.title)}</h3><p>${esc(n.words)} <a href="#${esc(n.see)}">${n.see.startsWith('run') ? `Session ${esc(n.see.slice(4))}` : esc(n.see)}</a></p></li>`).join('')}</ul></section>` : ''}
 <section class="wide"><h2>Recorded words from ${esc(person)}</h2><ol class="said">${h.sentences.map((s) => {
     const n = h.deeds.filter((d) => d.sentence === s.id && d.verdict === 'go').length;
     const held = h.deeds.filter((d) => d.sentence === s.id && d.verdict !== 'go').length;
@@ -292,7 +303,7 @@ ${outsideSection(h)}
 ${sqlSection(h, sql)}
 ${sessionSection(h)}
 <section class="wide check"><h2>Can you trust this page?</h2><ul>
-<li>${h.damage ? `<strong class="bad">${esc(h.damage)}</strong>` : `No entry in this file was changed, dropped or moved since it was signed. There are ${h.entries.length}. <a href="#sealbox">Check it yourself</a>.`}</li>
+<li>${h.damage ? `<strong class="bad">${esc(h.damage)}</strong>` : `All ${h.entries.length} signed entries match the keys, order and last entry supplied with this file. <a href="#sealbox">Check it yourself</a>.`}</li>
 <li><strong>What the seals can't show:</strong> whether the whole file was swapped for another one, keys included, or for an older copy. For that, compare the fingerprint of the last entry with one you got earlier, such as on the printed report: <span class="print">${fingerprint(h)}</span></li>
 <li>${same === h.replay.length ? `All ${same}` : `Only ${same} of ${h.replay.length}`} decisions come out the same when the rules run again: same answer, same rule, same sentence. This uses the reading of ${esc(person)}'s sentences that was saved and sealed with them. It does not prove that the reading was right.</li>
 <li>${h.reread.every((r) => r.same) ? `Today's code also reads all ${h.reread.length} of ${esc(person)}'s own sentences the same way as on that day. Answers are tied to their question and are not read.` : `Today's code reads ${h.reread.filter((r) => !r.same).length} of ${h.reread.length} sentences differently, because we made the reader stricter afterwards. The page uses the reading saved on that day.`}</li>

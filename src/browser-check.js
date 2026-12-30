@@ -33,7 +33,7 @@ if(mine!==round)return;
 say.textContent='';
 const line=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;say.append(x)};
 if(problems.length){say.className='broken';line('strong',problems[0]);line('p',problems.slice(1).join(' ')+' With a record like this, the rules allow nothing until a person has looked.')}
-else{say.className='ok';line('strong','All '+seen.size+' seals fit.');line('p','No entry in this file was changed, dropped or moved since it was signed. The '+sentences+' sentences shown under '+D.person+"'s name are the signed ones."+(unsealed?' '+unsealed+' message without a seal is not counted.':''));
+else{say.className='ok';line('strong','All '+seen.size+' seals fit.');line('p','The signed sequence matches the keys and last entry supplied with this file. The '+sentences+' sentences shown under '+D.person+"'s name are the signed ones."+(unsealed?' '+unsealed+' message without a seal is not counted.':''));
 line('small','Checked by your own browser just now.')}
 el('tamper').hidden=false;field.classList.toggle('changed',changed!==null&&changed!==D.words);el('restore').hidden=changed===null||changed===D.words}
 el('sealcheck').onclick=()=>{field.value=D.words;check(null,true)};

@@ -152,3 +152,11 @@ test('the shipped reader runs offline and matches the source for both turns and 
     assert.deepEqual(bundled.tryRequest(...args), tryRequest(...args));
   }
 });
+
+test('audit commentary distinguishes the job and shop email from the shared record', () => {
+  const h = fromSaved(load('real-cloud/'));
+  const html = page(h);
+  assert.match(html, /told Otto \(Claude\) the hall payment had been interrupted/);
+  assert.match(html, /checked bills C-2 and C-3 before seeing Juno/);
+  for (const doc of [html, report(h)]) assert.match(doc, /rel="icon" href="data:image\/svg\+xml/);
+});
