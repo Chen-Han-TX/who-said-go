@@ -9,7 +9,9 @@ export function measure(cases, now = new Date().toISOString()) {
   let wrongGo = 0, extraAsk = 0;
   for (const [i, row] of cases.entries()) {
     try {
-      const { said, action, right, also_ok } = row;
+      const { said, right, also_ok } = row;
+      const { amount, ...rest } = row.action;
+      const action = amount == null ? rest : { ...rest, amount };
       const accepted = [right, ...[also_ok ?? []].flat()];
       if (!accepted.every((v) => ['go', 'ask', 'no'].includes(v))) throw new Error('Expected go, ask or no.');
       if (!Array.isArray(said) || !said.every((s) => typeof s === 'string')) throw new Error('Expected an array of sentences.');
