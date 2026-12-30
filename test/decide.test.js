@@ -471,3 +471,29 @@ test('a completed check can precede a fresh command, a pending check cannot', ()
   assert.notEqual(verdict("Just checked, we don't have copies—go ahead and delete the old photos."), 'go');
   assert.notEqual(verdict('If I have copies—go ahead and delete the old photos.'), 'go');
 });
+
+test('a recipient or provider is a name, not a stemmed keyword from the object', () => {
+  for (const [line, act, what, where, wrong] of [
+    ['Send minutes to the board.', 'send', 'minutes', 'board', 'boards'],
+    ['Share the plan with Miles.', 'share', 'plan', 'Miles', 'Mile'],
+    ['Send the lease to Lee Ann.', 'send', 'lease', 'Lee Ann', 'Ann Lee'],
+    ['Book the Valley Coach bus.', 'book', 'charter bus', 'Valley Coach', 'Valley Coaches'],
+    ['Delete the draft from Floor 2.', 'delete', 'draft', 'Floor 2', 'Floor 3'],
+  ]) {
+    const result = (to) => tryRequest([line], { act, what, where: to }, AT).decision.verdict;
+    assert.equal(result(where), 'go', line);
+    assert.notEqual(result(wrong), 'go', line);
+  }
+});
+
+test('tentative suggestions, jokes and a condition in a later message are not permission', () => {
+  const note = { act: 'send', what: 'minutes', where: 'Lee' };
+  const grant = 'Send the minutes to Lee.';
+  for (const line of ['Can we send the minutes to Lee', 'We should go ahead and send the minutes to Lee.',
+    'She can send the minutes to Lee.', 'Send the minutes to Lee after Jo agrees.']) {
+    assert.notEqual(tryRequest([line], note, AT).decision.verdict, 'go', line);
+  }
+  for (const change of ['If Jo agrees.', 'Kidding!', 'Send it to Ann instead.', 'That deal fell through.']) {
+    assert.notEqual(tryRequest([grant, change], note, AT).decision.verdict, 'go', change);
+  }
+});

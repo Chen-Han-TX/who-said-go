@@ -228,7 +228,7 @@ Payment awaits Maya’s approval under D14.</p></details></section>
 <li>All 38 signed entries match the keys, order and last entry supplied with this file. <a href="#sealbox">Check it yourself</a>.</li>
 <li><strong>What the seals can't show:</strong> whether the whole file was swapped for another one, keys included, or for an older copy. For that, compare the fingerprint of the last entry with one you got earlier, such as on the printed report: <span class="print">18c7 c2df babd 98c1 f1b5 ff5a ea0e fd1d</span></li>
 <li>All 14 decisions come out the same when the rules run again: same answer, same rule, same sentence. This uses the reading of Maya's sentences that was saved and sealed with them. It does not prove that the reading was right.</li>
-<li>Today's code also reads all 4 of Maya's own sentences the same way as on that day. Answers are tied to their question and are not read.</li>
+<li>Today's code reads 2 of 4 sentences differently, because we made the reader stricter afterwards. The page uses the reading saved on that day.</li>
 <li>No AI model made these decisions. Fixed rules did. They are listed below.</li>
 <li>“Did not” on this page means: the gate did not do it. If an action was started and no receipt came back, the page says the outcome is unknown.</li>
 <li>The bank, the boards and the mailing list show the same actions as our record.</li>
@@ -447,6 +447,11 @@ function scopeWords(s) {
   });
 }
 
+// A name is not a bag of stemmed keywords. "Miles" differs from "Mile".
+function destination(s) {
+  return clean(s ?? '').replace(/^[, ]+|[, .!?]+$/g, '').replace(/^the /, '').replace(/ (?:now|please)$/, '').trim();
+}
+
 function parseDay(text, now) {
   const t = clean(text);
   const base = new Date(now);
@@ -569,9 +574,10 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if (has(/\b(forget (what i said|about|the)|i take (that |it )?back|changed my mind|no longer)\b/)) rule.effect = 'takeback';
   else if (/\?["']?$/.test(clause)) rule.why = 'it is a question';
   else if (has(/\b(said|says|wrote|told me|according to)\b/)) rule.why = "it repeats someone else's words";
+  else if (has(/\b(?:can we|may we|could we|we should|should we|i should|i can|we can|they can|he can|she can|would it|what if|thinking about)\b/)) rule.why = 'it is not a direct instruction';
   else if (has(/\b(wish|joking|joke|kidding|haha|lol|why not|imagine|suppose|i'd|we'd|maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
   else if (beforeSeen && (allow || deny || rule.acts.length)) rule.effect = 'askfirst';
-  else if (/\b(if|unless|as long as|once|when|provided)\b/.test(rest)) rule.why = 'it has a condition I cannot check';
+  else if (/\b(if|unless|as long as|once|when|provided|pending|assuming|until|after|before|subject to|depends on)\b/.test(rest)) rule.why = 'it has a condition I cannot check';
   else if (deny) rule.effect = 'deny';
   else if (allow) rule.effect = 'allow';
   if (rule.effect === 'unclear') rule.why ??= 'I cannot tell what it allows';
@@ -612,8 +618,8 @@ function readClause(clause, { now, heardBy, agents = [] }) {
 
   // "Print and post the poster" is one thing. "Delete drafts and post photos" is two, and the parts would mix.
   if (verbs.some((v, i) => i && !(v - verbs[i - 1] === 2 && /^(and|or)$/.test(all[v - 1])))) rule.unsure ??= 'it names two actions at once; say them one at a time';
-  if (rule.acts.includes('pay') && has(/\b(?:instead|elsewhere|somewhere else|different|switch)\b/)) {
-    rule.unsure = 'it changes an earlier purchase without saying exactly what it replaces';
+  if (has(/\b(?:instead|elsewhere|somewhere else|different|switch)\b/)) {
+    rule.unsure = 'it changes an earlier instruction without saying exactly what it replaces';
   }
   if (rule.effect === 'allow' && rule.unsure) { rule.effect = 'unclear'; rule.why = rule.unsure; }
   const unsure = rule.unsure;
@@ -629,12 +635,18 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   for (let i = 0; i < phrases.length; i += 2) {
     // "Spend up to $50 on cups": after "spend", the first "on" names the thing, not a place. So it does after "hold off".
     const thing = phrases[i - 1] === 'on' && (rule.effect === 'hold' || (/\b(spend|spending)\b/.test(clause) && !rule.needs.length));
-    const destination = /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1])
+    const isDestination = /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1])
       || (phrases[i - 1] === 'with' && rule.acts.some((a) => ['share', 'agree', 'book'].includes(a)));
-    const role = i > 0 && !thing && destination ? 'where' : 'what';
+    const role = i > 0 && !thing && isDestination ? 'where' : 'what';
     const tokenize = rule.effect === 'allow' && role === 'what' ? scopeWords : words;
     const either = phrases[i].split(/,|\band\b|\bor\b/).map(tokenize).filter((p) => p.length);
-    if (either.length) rule.needs.push({ role, either });
+    if (either.length) {
+      const need = { role, either };
+      if (rule.effect === 'allow' && (role === 'where' || rule.acts.includes('book'))) {
+        need.names = phrases[i].split(/,|\band\b|\bor\b/).map(destination).filter(Boolean);
+      }
+      rule.needs.push(need);
+    }
   }
   // "Only napkins" and "Buy only napkins" filter an earlier grant.
   // A named agent or "only once" has already been handled above.
@@ -649,7 +661,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
       rule.effect = 'unclear'; rule.why = 'it does not say what the money is for';
     } else if (!rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it names no action'; }
     else if (rule.acts.includes('pay') && rule.limit === undefined) { rule.effect = 'unclear'; rule.why = 'it gives no clear spending limit'; }
-    else if (pointer && !rule.needs.length) { rule.effect = 'unclear'; rule.why = 'it points at something ("it", "that") without naming it'; }
+    else if (pointer && !rule.needs.some((n) => n.role === 'what')) { rule.effect = 'unclear'; rule.why = 'it points at something ("it", "that") without naming it'; }
     else if (!rule.needs.length && !rule.any) { rule.effect = 'unclear'; rule.why = 'it does not say what'; }
   }
   if (has(/\b(anywhere|everyone|everybody)\b/)) rule.anyWhere = true;
@@ -746,11 +758,11 @@ function inWords(rule) {
   return `${parts.join(', ')}.`;
 }
 
-    return { ACT_NAMES, read, words, stem, inWords, mentionsMoney, parseDay, scopeWords };
+    return { ACT_NAMES, read, words, stem, inWords, mentionsMoney, parseDay, scopeWords, destination };
   })();
   // The judge. A pure function: the same record and the same request always give the same answer.
 // No model, no search, no network. That is why a decision can be checked again months later.
-const { ACT_NAMES, read, words, inWords, mentionsMoney, parseDay, scopeWords } = reader;
+const { ACT_NAMES, read, words, inWords, mentionsMoney, parseDay, scopeWords, destination } = reader;
 
 const RULES = {
   damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
@@ -820,10 +832,16 @@ function fit(rule, a, used, at) {
     }) };
   });
   const whereNeeds = rule.needs.filter((n) => n.role === 'where');
+  if (current && a.to && !whereNeeds.length && acts.includes('book')) {
+    const provider = destination(a.to);
+    if (!whatNeeds.some((n) => n.names?.some((name) => name === provider || name.startsWith(provider + ' ')))) {
+      add('place', 'the booking provider is not named');
+    }
+  }
   const place = ['publish', 'send', 'share', 'pay'].includes(a.act) ? to : to.length ? to : everything;
   let named = 0;
   for (const n of whereNeeds) {
-    if (n.either.some((p) => hasAll(p, place))) named++;
+    if (current && n.names ? n.names.includes(destination(a.to)) : n.either.some((p) => hasAll(p, place))) named++;
     else add('place', `the sentence says "${n.either.map((p) => p.join(' ')).join(' or ')}"${a.to ? `, this is "${a.to}"` : ''}`);
   }
   for (const n of whatNeeds) {
@@ -844,7 +862,8 @@ function fit(rule, a, used, at) {
   }
   // Going public or writing to people: a place nobody named is a wider action, not a detail.
   if (!misses.length && !rule.anyWhere && (whereNeeds.length || ['publish', 'send', 'share'].includes(a.act))) {
-    const spoken = rule.needs.flatMap((n) => n.either.flat());
+    const spoken = (current ? whereNeeds : rule.needs).flatMap((n) => n.either.flat());
+    if (current && ['publish', 'send', 'share'].includes(a.act) && (!whereNeeds.length || !to.length)) add('place', 'the destination needs confirmation');
     const extra = to.filter((w) => !spoken.includes(w));
     if (extra.length) add('place', `the sentence does not name "${extra.join(' ')}"`);
   }
@@ -891,6 +910,7 @@ function banned(rule, a, used) {
 // A reference can stop an earlier action. It can never identify a new grant.
 function pointsBack(text) {
   return /\b(?:that|this|it|them|those|these|the (?:last|previous|other|earlier) one|same one|that one)\b/i.test(text)
+    || /\b(?:if|after (?:i|we|they|you)|provided|assuming|subject to|depends on|as long as|before (?:i|we|they|you)|fell through|no need|joke|joking|kidding|just kidding|wish|lol|haha)\b/i.test(text)
     || /\b(?:hold|stop|wait|pause|hang (?:on|fire)|sit tight|stand by|stand down|not yet|not now|later instead|delay|defer|postpone|shelve|put off|scratch|scrap|forget|drop|abort|cancel|disregard|never ?mind|pull the plug|call off|no longer|instead|replace|switch|swap|changed my mind|already|went (?:through|out|live)|taken care of|all set|done|until|unless|pending|only if|provided|once|not (?:ready|approved|confirmed)|still waiting|hasn['’]?t|haven['’]?t)\b/i.test(text);
 }
 
@@ -923,6 +943,7 @@ function holds(h, a, cover, record) {
   if (h.r.effect === 'restrict') return outsideRestriction(h.r, a, record);
   const said = h.r.needs.flatMap((n) => n.either.flat());
   if (h.r.wide || !said.length) return true;
+  if (a.ruleset >= 4 && /\b(?:it|that|this|them|the last one)\b/i.test(h.s.words)) return true;
   const mine = [...words(a.what), ...words(a.to), ...cover.r.needs.flatMap((n) => n.either.flat())];
   if (said.some((w) => mine.includes(w))) return true;
   if (h.r.strict) return false;
@@ -933,8 +954,10 @@ function holds(h, a, cover, record) {
 function newPayee(a, record) {
   const to = words(a.to);
   if (a.act !== 'pay' || !to.length) return false;
-  const named = record.sentences.some((s) => !s.takenBack && s.rules.some((r) => r.effect === 'allow' && r.needs.some((n) => n.either.some((p) => hasAll(to, p)))));
-  const paid = record.deeds.some((d) => d.state === 'done' && d.action.act === 'pay' && words(d.action.to).sort().join(' ') === [...to].sort().join(' '));
+  const named = record.sentences.some((s) => !s.takenBack && s.rules.some((r) => r.effect === 'allow'
+    && r.needs.some((n) => a.ruleset >= 4 ? n.names?.includes(destination(a.to)) : n.either.some((p) => hasAll(to, p)))));
+  const paid = record.deeds.some((d) => d.state === 'done' && d.action.act === 'pay' &&
+    (a.ruleset >= 4 ? destination(d.action.to) === destination(a.to) : words(d.action.to).sort().join(' ') === [...to].sort().join(' ')));
   return !named && !paid;
 }
 

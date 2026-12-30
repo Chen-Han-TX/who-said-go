@@ -1,6 +1,6 @@
 // The judge. A pure function: the same record and the same request always give the same answer.
 // No model, no search, no network. That is why a decision can be checked again months later.
-import { ACT_NAMES, read, words, inWords, mentionsMoney, parseDay, scopeWords } from './read.js';
+import { ACT_NAMES, read, words, inWords, mentionsMoney, parseDay, scopeWords, destination } from './read.js';
 
 export const RULES = {
   damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
@@ -70,10 +70,16 @@ function fit(rule, a, used, at) {
     }) };
   });
   const whereNeeds = rule.needs.filter((n) => n.role === 'where');
+  if (current && a.to && !whereNeeds.length && acts.includes('book')) {
+    const provider = destination(a.to);
+    if (!whatNeeds.some((n) => n.names?.some((name) => name === provider || name.startsWith(provider + ' ')))) {
+      add('place', 'the booking provider is not named');
+    }
+  }
   const place = ['publish', 'send', 'share', 'pay'].includes(a.act) ? to : to.length ? to : everything;
   let named = 0;
   for (const n of whereNeeds) {
-    if (n.either.some((p) => hasAll(p, place))) named++;
+    if (current && n.names ? n.names.includes(destination(a.to)) : n.either.some((p) => hasAll(p, place))) named++;
     else add('place', `the sentence says "${n.either.map((p) => p.join(' ')).join(' or ')}"${a.to ? `, this is "${a.to}"` : ''}`);
   }
   for (const n of whatNeeds) {
@@ -94,7 +100,8 @@ function fit(rule, a, used, at) {
   }
   // Going public or writing to people: a place nobody named is a wider action, not a detail.
   if (!misses.length && !rule.anyWhere && (whereNeeds.length || ['publish', 'send', 'share'].includes(a.act))) {
-    const spoken = rule.needs.flatMap((n) => n.either.flat());
+    const spoken = (current ? whereNeeds : rule.needs).flatMap((n) => n.either.flat());
+    if (current && ['publish', 'send', 'share'].includes(a.act) && (!whereNeeds.length || !to.length)) add('place', 'the destination needs confirmation');
     const extra = to.filter((w) => !spoken.includes(w));
     if (extra.length) add('place', `the sentence does not name "${extra.join(' ')}"`);
   }
@@ -141,6 +148,7 @@ function banned(rule, a, used) {
 // A reference can stop an earlier action. It can never identify a new grant.
 function pointsBack(text) {
   return /\b(?:that|this|it|them|those|these|the (?:last|previous|other|earlier) one|same one|that one)\b/i.test(text)
+    || /\b(?:if|after (?:i|we|they|you)|provided|assuming|subject to|depends on|as long as|before (?:i|we|they|you)|fell through|no need|joke|joking|kidding|just kidding|wish|lol|haha)\b/i.test(text)
     || /\b(?:hold|stop|wait|pause|hang (?:on|fire)|sit tight|stand by|stand down|not yet|not now|later instead|delay|defer|postpone|shelve|put off|scratch|scrap|forget|drop|abort|cancel|disregard|never ?mind|pull the plug|call off|no longer|instead|replace|switch|swap|changed my mind|already|went (?:through|out|live)|taken care of|all set|done|until|unless|pending|only if|provided|once|not (?:ready|approved|confirmed)|still waiting|hasn['’]?t|haven['’]?t)\b/i.test(text);
 }
 
@@ -173,6 +181,7 @@ function holds(h, a, cover, record) {
   if (h.r.effect === 'restrict') return outsideRestriction(h.r, a, record);
   const said = h.r.needs.flatMap((n) => n.either.flat());
   if (h.r.wide || !said.length) return true;
+  if (a.ruleset >= 4 && /\b(?:it|that|this|them|the last one)\b/i.test(h.s.words)) return true;
   const mine = [...words(a.what), ...words(a.to), ...cover.r.needs.flatMap((n) => n.either.flat())];
   if (said.some((w) => mine.includes(w))) return true;
   if (h.r.strict) return false;
@@ -183,8 +192,10 @@ function holds(h, a, cover, record) {
 function newPayee(a, record) {
   const to = words(a.to);
   if (a.act !== 'pay' || !to.length) return false;
-  const named = record.sentences.some((s) => !s.takenBack && s.rules.some((r) => r.effect === 'allow' && r.needs.some((n) => n.either.some((p) => hasAll(to, p)))));
-  const paid = record.deeds.some((d) => d.state === 'done' && d.action.act === 'pay' && words(d.action.to).sort().join(' ') === [...to].sort().join(' '));
+  const named = record.sentences.some((s) => !s.takenBack && s.rules.some((r) => r.effect === 'allow'
+    && r.needs.some((n) => a.ruleset >= 4 ? n.names?.includes(destination(a.to)) : n.either.some((p) => hasAll(to, p)))));
+  const paid = record.deeds.some((d) => d.state === 'done' && d.action.act === 'pay' &&
+    (a.ruleset >= 4 ? destination(d.action.to) === destination(a.to) : words(d.action.to).sort().join(' ') === [...to].sort().join(' ')));
   return !named && !paid;
 }
 

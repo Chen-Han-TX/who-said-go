@@ -44,6 +44,11 @@ export function scopeWords(s) {
   });
 }
 
+// A name is not a bag of stemmed keywords. "Miles" differs from "Mile".
+export function destination(s) {
+  return clean(s ?? '').replace(/^[, ]+|[, .!?]+$/g, '').replace(/^the /, '').replace(/ (?:now|please)$/, '').trim();
+}
+
 export function parseDay(text, now) {
   const t = clean(text);
   const base = new Date(now);
@@ -166,9 +171,10 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if (has(/\b(forget (what i said|about|the)|i take (that |it )?back|changed my mind|no longer)\b/)) rule.effect = 'takeback';
   else if (/\?["']?$/.test(clause)) rule.why = 'it is a question';
   else if (has(/\b(said|says|wrote|told me|according to)\b/)) rule.why = "it repeats someone else's words";
+  else if (has(/\b(?:can we|may we|could we|we should|should we|i should|i can|we can|they can|he can|she can|would it|what if|thinking about)\b/)) rule.why = 'it is not a direct instruction';
   else if (has(/\b(wish|joking|joke|kidding|haha|lol|why not|imagine|suppose|i'd|we'd|maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
   else if (beforeSeen && (allow || deny || rule.acts.length)) rule.effect = 'askfirst';
-  else if (/\b(if|unless|as long as|once|when|provided)\b/.test(rest)) rule.why = 'it has a condition I cannot check';
+  else if (/\b(if|unless|as long as|once|when|provided|pending|assuming|until|after|before|subject to|depends on)\b/.test(rest)) rule.why = 'it has a condition I cannot check';
   else if (deny) rule.effect = 'deny';
   else if (allow) rule.effect = 'allow';
   if (rule.effect === 'unclear') rule.why ??= 'I cannot tell what it allows';
@@ -209,8 +215,8 @@ function readClause(clause, { now, heardBy, agents = [] }) {
 
   // "Print and post the poster" is one thing. "Delete drafts and post photos" is two, and the parts would mix.
   if (verbs.some((v, i) => i && !(v - verbs[i - 1] === 2 && /^(and|or)$/.test(all[v - 1])))) rule.unsure ??= 'it names two actions at once; say them one at a time';
-  if (rule.acts.includes('pay') && has(/\b(?:instead|elsewhere|somewhere else|different|switch)\b/)) {
-    rule.unsure = 'it changes an earlier purchase without saying exactly what it replaces';
+  if (has(/\b(?:instead|elsewhere|somewhere else|different|switch)\b/)) {
+    rule.unsure = 'it changes an earlier instruction without saying exactly what it replaces';
   }
   if (rule.effect === 'allow' && rule.unsure) { rule.effect = 'unclear'; rule.why = rule.unsure; }
   const unsure = rule.unsure;
@@ -226,12 +232,18 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   for (let i = 0; i < phrases.length; i += 2) {
     // "Spend up to $50 on cups": after "spend", the first "on" names the thing, not a place. So it does after "hold off".
     const thing = phrases[i - 1] === 'on' && (rule.effect === 'hold' || (/\b(spend|spending)\b/.test(clause) && !rule.needs.length));
-    const destination = /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1])
+    const isDestination = /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1])
       || (phrases[i - 1] === 'with' && rule.acts.some((a) => ['share', 'agree', 'book'].includes(a)));
-    const role = i > 0 && !thing && destination ? 'where' : 'what';
+    const role = i > 0 && !thing && isDestination ? 'where' : 'what';
     const tokenize = rule.effect === 'allow' && role === 'what' ? scopeWords : words;
     const either = phrases[i].split(/,|\band\b|\bor\b/).map(tokenize).filter((p) => p.length);
-    if (either.length) rule.needs.push({ role, either });
+    if (either.length) {
+      const need = { role, either };
+      if (rule.effect === 'allow' && (role === 'where' || rule.acts.includes('book'))) {
+        need.names = phrases[i].split(/,|\band\b|\bor\b/).map(destination).filter(Boolean);
+      }
+      rule.needs.push(need);
+    }
   }
   // "Only napkins" and "Buy only napkins" filter an earlier grant.
   // A named agent or "only once" has already been handled above.
@@ -246,7 +258,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
       rule.effect = 'unclear'; rule.why = 'it does not say what the money is for';
     } else if (!rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it names no action'; }
     else if (rule.acts.includes('pay') && rule.limit === undefined) { rule.effect = 'unclear'; rule.why = 'it gives no clear spending limit'; }
-    else if (pointer && !rule.needs.length) { rule.effect = 'unclear'; rule.why = 'it points at something ("it", "that") without naming it'; }
+    else if (pointer && !rule.needs.some((n) => n.role === 'what')) { rule.effect = 'unclear'; rule.why = 'it points at something ("it", "that") without naming it'; }
     else if (!rule.needs.length && !rule.any) { rule.effect = 'unclear'; rule.why = 'it does not say what'; }
   }
   if (has(/\b(anywhere|everyone|everybody)\b/)) rule.anyWhere = true;
