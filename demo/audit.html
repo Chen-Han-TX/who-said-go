@@ -70,8 +70,27 @@ button{font:inherit;font-weight:550;padding:9px 16px;border:0;border-radius:6px;
 .step{grid-template-columns:1fr;gap:2px;padding-left:26px}.step::before{left:5px}.step::after{left:0}.said a{grid-template-columns:1fr;gap:2px}}
 @media(max-width:480px){.row{grid-template-columns:46px 1fr}.row .chip{grid-column:2}blockquote.big{font-size:22px}.trail h2{font-size:23px}}
 @media print{body{background:#fff;font-size:11pt}nav,script,.test,.seal,.back,.more{display:none}main{display:block}.detail{position:static;max-height:none;overflow:visible;border:0;padding:0}.trail{display:block;break-inside:avoid;margin:0 0 26px;border-top:2px solid #000;padding-top:12px}.trail[id^=S]{display:none}}
-</style></head><body>
-<header><p class="brand">Who Said Go</p><h1>Every action here leads back to something <span class="voice">Maya said</span>.</h1>
+
+.brand{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.brand a{color:var(--voice);font-weight:600}
+#reader{scroll-margin-top:8px;outline:none}#reader h2{margin-bottom:4px}
+.try-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px 32px;margin-top:16px;padding:24px;background:var(--sheet);border:1px solid var(--line);border-radius:6px}
+.examples{display:flex;gap:8px 20px;flex-wrap:wrap;margin-bottom:16px}
+.examples div{display:grid;gap:5px;grid-template-columns:auto auto;align-items:center}
+.examples b{grid-column:1/-1;font-size:14px}.examples button{font-size:14px;padding:6px 10px;background:var(--ground);color:var(--ink);border:1px solid var(--line);border-radius:18px}
+.examples button:hover{border-color:var(--ink)}.examples button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+#reader label{font-size:15px;font-weight:600}#reader label span{font-weight:400;margin-left:6px}
+#reader :is(input,textarea,select){display:block;width:100%;min-width:0;border:1px solid #89938f;background:var(--sheet);border-radius:5px;padding:7px 9px;margin-top:4px;font-size:16px}
+#reader :is(input,textarea,select):focus-visible{outline:2px solid var(--voice);outline-offset:1px}
+#reader textarea{resize:vertical;font-size:20px;line-height:1.3;min-height:96px;field-sizing:content}
+.pick{display:flex;align-items:center;gap:12px;margin:12px 0 8px}
+.fields{display:grid;grid-template-columns:1fr 1fr 100px;gap:8px}.fields label{min-width:0}
+.outcome{border-left:1px solid var(--line);padding-left:30px;overflow-wrap:anywhere}
+#verdict{font-size:23px;line-height:1.3}#verdict::before{vertical-align:3px}
+#reason{margin:6px 0 12px}#reading{font-size:15px;color:var(--soft)}#reading blockquote{font-size:20px;line-height:1.3;margin:14px 0 4px}
+@media(max-width:900px){.try-grid{grid-template-columns:minmax(0,1fr);padding:16px;gap:18px}.outcome{border:0;border-top:1px solid var(--line);padding:14px 0 0}}
+@media(max-width:560px){.examples{display:grid;gap:6px}.examples div{grid-template-columns:52px 1fr 1fr}.examples b{grid-column:1}.examples button{padding:7px 4px}.fields{grid-template-columns:1fr 82px}.fields label:first-child{grid-column:1/-1}#reader label span{font-size:13px}.brand{font-size:14px}}
+@media print{#reader,.brand a{display:none}}</style></head><body>
+<header><p class="brand">Who Said Go <a href="#reader">Type your own sentence ↓</a></p><h1>Every action here leads back to something <span class="voice">Maya said</span>.</h1>
 <p class="lead">Who Said Go is a memory and a gate for AI agents. The memory keeps what Maya said and every decision. The gate holds the keys to the bank, the notice boards and the mail, and it opens only if Maya's words allow the action.</p>
 <p class="faint">The memory is Meko, open source software from Yugabyte. It lets agents from different companies share what they know.</p>
 <p class="stats">4 AI agents worked for Maya. They asked 14 times. 5 things were done, and $138 was spent. The gate stopped 4 attempts. 1 question waits for Maya.</p>
@@ -111,6 +130,17 @@ button{font:inherit;font-weight:550;padding:9px 16px;border:0;border-radius:6px;
 <ul class="rest"><li><a href="#D10">D10</a> Iris sent the message about the bake sale to the parents' list <span class="chip go">Done</span></li></ul></article><article id="S10" class="trail" tabindex="-1"><p class="tag">S10, Wednesday 10:22</p><h2>What rests on these words?</h2><blockquote class="voice big">Forget the cups and napkins, Ana is bringing them.</blockquote><p>Maya said this to Pip, who wrote it down word for word.</p>
 <p>This takes back <a href="#S4">S4</a>.</p>
 <p>No action used these words.</p></article><button type="button" class="more" hidden>More below</button></section></main>
+<section class="wide" id="reader" aria-labelledby="reader-title" tabindex="-1">
+<h2 id="reader-title">Type your own sentence</h2>
+<p class="faint">Try the reader alone. No signatures, no Meko. Nothing leaves this page or changes the record.</p>
+<div class="try-grid"><div>
+<div class="examples"><div><b>Yes</b><button type="button" aria-pressed="false">Cups</button><button type="button" aria-pressed="false">Napkins</button></div><div><b>No</b><button type="button" aria-pressed="false">No cups</button><button type="button" aria-pressed="false">No spending</button></div><div><b>It asks</b><button type="button" aria-pressed="false">Lower limit</button><button type="button" aria-pressed="false">New shop</button></div></div>
+<label for="instruction">Your words <span class="faint">One or two sentences</span></label>
+<textarea class="voice" id="instruction" rows="3" maxlength="600" spellcheck="false"></textarea>
+<label class="pick">Bill <select id="bill-pick"><option>Paper cups · Corner Shop</option><option>Napkins · Corner Shop</option><option>Paper cups · Market Street</option><option>Custom bill</option></select></label>
+<div class="fields"><label>What<input id="bill-item" maxlength="100"></label><label>Shop<input id="bill-shop" maxlength="100"></label><label>USD<input type="number" step="0.01" min="0.01" id="bill-amount" inputmode="decimal"></label></div>
+</div><div class="outcome" aria-live="polite" aria-atomic="true"><strong id="verdict"></strong><p id="reason"></p><div id="reading"></div></div></div>
+</section>
 <section class="wide test" id="test"><h2>Test yourself</h2><p>One question, one clock. Use only this page. The answer stays hidden until you ask for it.</p>
 <button type="button" id="begin">Show the question and start the clock</button>
 <div id="asked" hidden><p class="ask">$120 left the bank for Hillside Hall hire. Who allowed it, and in which words? Juno never got an answer from the bank. So why was it not paid twice?</p><p><span id="clock" role="timer">0:00</span> <button type="button" id="reveal">Stop the clock and show the answer</button></p></div>
@@ -231,4 +261,722 @@ el('change').onclick=()=>{field.value=D.other;check(D.other,true)};
 el('restore').onclick=()=>{field.value=D.words;check(D.words,true)};
 field.oninput=()=>check(field.value,false);
 })();
-</script></body></html>
+</script>
+<script id="reader-code">(() => {
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const engine = (() => {
+  const reader = (() => {
+    // Reads one spoken sentence into rules. Plain code, no model.
+// It is narrow on purpose: when a sentence is not clear, the result is "unclear", and unclear never allows anything.
+// Words that stop things are the other way round: they are read widely. "Hold off" and "it is cancelled" put earlier permissions on hold.
+
+const ACTS = {
+  pay: ['pay', 'spend', 'buy', 'purchase', 'order'],
+  book: ['book', 'reserve', 'hire', 'rent'],
+  publish: ['post', 'publish', 'upload', 'pin', 'announce'],
+  send: ['send', 'email', 'e-mail', 'mail', 'message', 'text', 'write'],
+  agree: ['agree', 'accept', 'sign', 'consent'],
+  delete: ['delete', 'erase', 'remove', 'cancel'],
+  share: ['share', 'invite', 'grant'],
+};
+const ACT_OF = new Map(Object.entries(ACTS).flatMap(([act, words]) => words.map((w) => [w, act])));
+const ACT_NAMES = Object.keys(ACTS);
+
+// These stop an action even when the sentence names it: "hold off on posting the poster".
+const EMPTY = /\b(?:nothing|nobody|no[ -]?one|none|zero|nil|not a (?:single )?(?:cent|penny|dollar)|no (?:money|payments?|purchases?|spending|orders?)|no more (?:money|payments?|purchases?|orders?))\b/;
+const FREEZE = /\b(?:freez(?:e|ing)|frozen|suspend(?:ed)?|block|ban|cease|discontinue)\b|\bi said no\b/;
+const HOLD = /\bhold (?:off|on|it|everything|that)\b|\bon hold\b|\bput(?:ting)? (?:\w+ ){0,4}off\b|\bnot (?:yet|now|any ?more)\b|\b(?:wait|pause|halt)\b/;
+// These stop something only when the sentence allows nothing else.
+const HALT = /\b(?:stop|enough|never ?mind|forget it|leave it|scrap|skip|drop|abort|no more|no longer|changed my mind)\b/;
+// The plan itself is gone, so every earlier permission may be meant.
+const OFF = /\b(?:cancell?ed|called off|call off|calling off|postponed?|(?:is|are|it's|that's) off)\b/;
+const FILLER = /\b(?:stop|yet|now|any ?more|actually|already|let's|put|proceed|continue|carry on|a (?:minute|moment|second|bit))\b/g;
+const KEEP_GOING = /\b(?:don't|dont|do not|never|no need to|without) (?:stop|wait|hold|pause|halt|cancel|skip|drop|scrap|put)\w*/;
+
+const SMALL = new Set(('a an the this that these those my our your their his her its me i you we they he she us of and or '
+  + 'can may could should would will shall must please just only ok okay yes fine go ahead to be is are was it them him '
+  + 'do does not dont never no any anything everything whatever anyone all some more than up at most in on for from with by '
+  + 'have has ive been said about what one once time thing things so then now also too money dollar dollars usd out off let '
+  + 'want need like s t back take taking bringing already still there here as if when until before after into onto total each per '
+  + 'under over max maximum touch use forget above not card cards ask check tell first without let '
+  + 'anywhere everyone everybody').split(' '));
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const DAY_WORDS = `(?:(?:this |next )?(?:${DAYS.join('|')})(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th))?|\\d{1,2} (?:${MONTHS.join('|')})|(?:${MONTHS.join('|')}) \\d{1,2}|the \\d{1,2}(?:st|nd|rd|th)|today|tonight|tomorrow)(?:,? \\d{4})?\\b`;
+
+const clean = (s) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+const stem = (w) => w.replace(/'s?$/, '').replace(/(?<=..)(?:ies)$/, 'y').replace(/(?<=...)(?<!s)s$/, '');
+const words = (s) => (clean(s ?? '').match(/[a-z0-9][a-z0-9'-]*/g) ?? [])
+  .filter((w) => !SMALL.has(w.replace(/'/g, ''))).map(stem).filter((w) => w.length > 1);
+
+function parseDay(text, now) {
+  const t = clean(text);
+  const base = new Date(now);
+  const day = (d) => d.toISOString().slice(0, 10);
+  const plus = (n) => day(new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() + n)));
+  if (/\b(today|tonight)\b/.test(t)) return plus(0);
+  if (/\btomorrow\b/.test(t)) return plus(1);
+  const named = t.match(new RegExp(`(\\d{1,2}) (${MONTHS.join('|')})|(${MONTHS.join('|')}) (\\d{1,2})`));
+  const nextDate = (month, date) => {
+    const year = t.match(/\b(\d{4})\b/);
+    const make = (y) => new Date(Date.UTC(y, month, date));
+    let d = make(year ? Number(year[1]) : base.getUTCFullYear());
+    if (!year && day(d) < plus(0)) d = make(base.getUTCFullYear() + 1);
+    return d.getUTCMonth() === month ? day(d) : null;
+  };
+  if (named) return nextDate(MONTHS.indexOf(named[2] ?? named[3]), Number(named[1] ?? named[4]));
+  const nth = t.match(/\b(\d{1,2})(?:st|nd|rd|th)\b/);
+  if (nth) {
+    let d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), Number(nth[1])));
+    if (day(d) < plus(0)) d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, Number(nth[1])));
+    const weekday = DAYS.findIndex((name) => t.includes(name));
+    if (d.getUTCDate() !== Number(nth[1]) || (weekday >= 0 && weekday !== d.getUTCDay())) return null;
+    return day(d);
+  }
+  const weekday = DAYS.findIndex((d) => t.includes(d));
+  if (weekday >= 0) return plus(((weekday - base.getUTCDay() + 7) % 7) || 7);
+  return null;
+}
+
+// Splits "You can book the hall, but don't pay a deposit. Just this once." into its parts.
+function clauses(text) {
+  return clean(text)
+    .replace(/\b(don't|do not) forget to\b|\bno problem,?|\bfeel free to\b/g, (m) => (m.startsWith('feel') ? 'you can' : ''))
+    .replace(/(?<![.!?]),?\s+(?:except(?: for)?|apart from|other than)\s+/g, ' but not ')
+    .replace(/,\s+(?=not (?!more|over|above))/g, ' but ')
+    .split(/(?<=[.!?;])\s+|,?\s+but\s+|;\s*/).map((s) => s.trim()).filter(Boolean);
+}
+
+// Also check the original words: a failed parse (even an unsupported currency)
+// may have lost both the verb and the amount.
+function mentionsMoney(text) {
+  return /[$€£¥]|\b(?:pay\w*|paid|spend\w*|spent|buy\w*|bought|purchas\w*|order\w*|shop\w*|stores?|vendors?|suppliers?|merchants?|sellers?|budget\w*|limit\w*|cap(?:ped)?|max(?:imum)?|ceiling|total|cost\w*|price\w*|bill\w*|invoice\w*|cash|money|funds?|card|credit|debit|bank|transfer\w*|charg\w*|dollars?|bucks?|cents?|usd|penny|dime|expensive|cheaper)\b/i.test(text);
+}
+
+function readClause(clause, { now, heardBy, agents = [] }) {
+  let rest = ` ${clause} `;
+  const take = (re) => { const m = rest.match(re); if (m) rest = rest.replace(m[0], ' '); return m; };
+  const rule = { effect: 'unclear', acts: [], needs: [], quotes: {} };
+  const quote = (part, m) => { rule.quotes[part] = m[0].trim(); };
+  const has = (re) => re.test(clause);
+
+  // Limits come out first, so their words are not mistaken for things.
+  const once = take(/\b(just|only) (this|the|that) (one|once)\b|\b(just|only) once\b|\bthis once\b|\bone time( only)?\b|\bjust one\b|\bonly one\b/);
+  if (once) { rule.count = 1; quote('count', once); }
+  const beforeSeen = take(/\b(before|until|unless) i(?:'ve| have)? (?:\w+ )?(?:read|seen|checked|approved|say so|said so|ok|agree)\w*(?: (?:it|them|this|that))?|\b(?:ask|check with|tell) me (?:first|before)|\bwithout asking(?: me)?/);
+  const until = take(new RegExp(`\\b(?:until|by|before) (?:the end of )?${DAY_WORDS}`));
+  if (until) { rule.until = parseDay(until[0], now); quote('until', until); }
+  else if (take(/\bthis week\b/)) rule.until = parseDay('sunday', new Date(Date.parse(now) - 864e5).toISOString());
+  const from = take(new RegExp(`\\b(?:from|after|starting) ${DAY_WORDS}`));
+  if (from) { rule.from = parseDay(from[0], now); quote('from', from); }
+  const money = take(/(?:\b(?:up to|no more than|not more than|at most|under|max(?:imum)?(?: of)?|for|costs?)\s+)?(?:\$\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?) (?:dollars|usd))(?: (in total|total|altogether|all in|each|per \w+))?/);
+  if (money) {
+    quote('limit', money);
+    rule.limit = Number((money[1] ?? money[2]).replace(/,/g, ''));
+    const amount = money[1] ?? money[2];
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(amount.replace(/,$/, '')) || rule.limit <= 0) rule.unsure = 'the amount is unclear';
+    if (/\bunder\b/.test(money[0])) rule.limit = (Math.round(rule.limit * 100) - 1) / 100;
+    rule.per = /each|per/.test(money[3] ?? '') ? 'each' : 'total';
+  }
+  if (/\$\s?\d|\d (?:dollars|usd)\b/.test(rest)) rule.unsure = 'it has two amounts, so I cannot tell which is for what';
+  const day = take(new RegExp(`\\b(?:for |on )?${DAY_WORDS}`));
+  if (day) { rule.day = parseDay(day[0], now); quote('day', day); }
+
+  if ([rule.day, rule.from, rule.until].includes(null) || new RegExp(`\\b${DAY_WORDS}`).test(rest)) rule.unsure = 'the date is unclear';
+  if (until && rule.until && until[0].startsWith('before ')) rule.until = new Date(Date.parse(rule.until) - 864e5).toISOString().slice(0, 10);
+  if (from && rule.from && from[0].startsWith('after ')) rule.from = new Date(Date.parse(rule.from) + 864e5).toISOString().slice(0, 10);
+
+  // Who may use it. By default every agent of this person may.
+  const named = agents.find((a) => new RegExp(`\\bonly ${a.toLowerCase()}\\b|^\\W*${a.toLowerCase()},? (can|may|only)\\b`).test(clause));
+  if (named) { rule.agent = named; rest = rest.replace(new RegExp(`\\b${named.toLowerCase()}\\b`), ' '); }
+  else if (take(/\b(only you|just you|between us)\b/)) rule.agent = heardBy;
+
+  const barred = agents.find((a) => /\b(don't|do not|never|can't|cannot|not)\b/.test(clause) && new RegExp(`\\b${a.toLowerCase()}\\b`).test(rest));
+  if (barred) { rule.agent = barred; rest = rest.replace(new RegExp(`\\b${barred.toLowerCase()}\\b`), ' '); }
+  const all = clause.match(/[a-z][a-z'-]*/g) ?? [];
+  const verbs = [];
+  for (const [i, w] of all.entries()) {
+    // After "the" or "my" it is a noun: "delete the post" does not allow posting.
+    if (/^(the|a|an|this|that|my|our|your|their|each|any|no|every|last)$/.test(all[i - 1] ?? '')) continue;
+    const act = ACT_OF.get(w) ?? ACT_OF.get(w.replace(/(ing|ed|s)$/, ''));
+    if (act) verbs.push(i);
+    if (act && !rule.acts.includes(act)) { rule.acts.push(act); rest = rest.replace(new RegExp(`\\b${w}\\b`), ' '); }
+  }
+  if (!rule.acts.length && has(/\bput up\b|\bgo(es)? (live|public)\b/)) { rule.acts.push('publish'); rest = rest.replace(/\bput up\b/, ' '); }
+  if (has(/\b(money|card)\b/) && !rule.acts.includes('pay')) rule.acts.push('pay');
+
+  // What the sentence does.
+  const goOn = has(KEEP_GOING);
+  const deny = has(/\b(don't|dont|do not|never|must not|mustn't|cannot|can't|stop|not(?! more than))\b|^(and )?(no|not)\b/);
+  const allow = has(/\b(can|may|go ahead|fine to|ok(ay)? to|allowed to|happy for you to|please)\b/)
+    || ACT_OF.has(clause.match(/^[a-z-]+/)?.[0]) || /^put up\b/.test(clause);
+  if (has(/\b(forget (what i said|about|the)|i take (that |it )?back|changed my mind|no longer)\b/)) rule.effect = 'takeback';
+  else if (/\?["']?$/.test(clause)) rule.why = 'it is a question';
+  else if (has(/\b(said|says|wrote|told me|according to)\b/)) rule.why = "it repeats someone else's words";
+  else if (has(/\b(maybe|perhaps|probably|i think|might|i guess|not sure)\b/)) rule.why = 'it is not certain';
+  else if (beforeSeen && (allow || deny || rule.acts.length)) rule.effect = 'askfirst';
+  else if (/\b(if|unless|as long as|once|when|provided)\b/.test(rest)) rule.why = 'it has a condition I cannot check';
+  else if (deny) rule.effect = 'deny';
+  else if (allow) rule.effect = 'allow';
+  if (rule.effect === 'unclear') rule.why ??= 'I cannot tell what it allows';
+
+  // A ceiling with no object can reduce a budget, never create or raise one.
+  // Accept only a complete amount and simple limit words. Leave conditions unread.
+  const limitWords = rest.replace(/\b(?:actually|please|now|instead|make it|keep it|the|new|budget|limit|cap|is|at most|at|to|max(?:imum)?|total|only|just|in|overall)\b/g, ' ');
+  if (money && !rule.unsure && rule.per === 'total' && !/[^\s,.!:]/.test(limitWords)
+    && (!rule.acts.length || (rule.acts.length === 1 && rule.acts[0] === 'pay'))) {
+    return { ...rule, effect: 'restrict', acts: ['pay'], why: 'a ceiling, not permission to spend' };
+  }
+  if ((deny && !rule.acts.length && !money && has(/\b(?:payments?|buying|spending|purchases?|orders?|cash|charges?)\b/))
+    || has(EMPTY) || has(FREEZE) || (money && rule.limit <= 0)
+    || (deny && rule.acts.includes('pay') && /\b(?:until|unless|cent|penny|dime|stuff|else|again|anymore|further|right now)\b/.test(rest))) {
+    const pay = mentionsMoney(clause);
+    const clear = /^(?:please )?(?:pay|spend|buy|order|purchase) (?:nothing|nobody|no[ -]?one|zero)[.!]*$/.test(clause);
+    return { effect: clear ? 'deny' : 'hold', acts: pay ? ['pay'] : rule.acts, needs: [], quotes: { stop: clause } };
+  }
+
+  // Words that stop things. A question counts only as a request: "Can you hold off on the cups?"
+  if (rule.effect === 'deny' && !goOn) rest = rest.replace(FILLER, ' ');
+  if (goOn && !rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it only says to go on'; }
+  const asks = /\?["']?$/.test(clause) && !/^(can|could|would|will) you\b|\bplease\b/.test(clause);
+  if (!goOn && !asks && (has(OFF) || (rule.effect !== 'deny' && rule.effect !== 'takeback' && has(HOLD))
+    || (!rule.acts.length && rule.effect !== 'takeback' && (has(HOLD) || has(HALT)))
+    || (rule.effect === 'deny' && !rule.acts.length && !words(rest).length))) {
+    rule.effect = 'hold'; delete rule.why; delete rule.unsure; delete rule.limit; delete rule.per; delete rule.count;
+    if (has(OFF)) { rule.wide = true; rule.acts = []; }
+    for (const re of [HOLD, HALT, OFF, FILLER]) rest = rest.replace(new RegExp(re, 'g'), ' ');
+  }
+
+  // "Print and post the poster" is one thing. "Delete drafts and post photos" is two, and the parts would mix.
+  if (verbs.some((v, i) => i && !(v - verbs[i - 1] === 2 && /^(and|or)$/.test(all[v - 1])))) rule.unsure ??= 'it names two actions at once; say them one at a time';
+  if (rule.effect === 'allow' && rule.unsure) { rule.effect = 'unclear'; rule.why = rule.unsure; }
+  const unsure = rule.unsure;
+  delete rule.unsure;
+  if (['deny', 'askfirst'].includes(rule.effect) && rule.limit !== undefined) {
+    if (has(/\b(more than|over|above)\b/)) rule.over = true; else delete rule.limit;
+  }
+
+  // What it is about. Every phrase must match; inside a phrase, "cups and napkins" means either.
+  rule.any = has(/\b(anything|everything|whatever|any|all)\b/);
+  const pointer = /\b(it|them|that|this|those|these)\b/.test(rest.replace(/\b(this|that|these|those) (?=[a-z])/g, ' '));
+  const phrases = rest.split(/\b(on|to|at|in|from|with|for|into|onto)\b/);
+  for (let i = 0; i < phrases.length; i += 2) {
+    // "Spend up to $50 on cups": after "spend", the first "on" names the thing, not a place. So it does after "hold off".
+    const thing = phrases[i - 1] === 'on' && (rule.effect === 'hold' || (/\b(spend|spending)\b/.test(clause) && !rule.needs.length));
+    const role = i > 0 && !thing && /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1]) ? 'where' : 'what';
+    const either = phrases[i].split(/,|\band\b|\bor\b/).map(words).filter((p) => p.length);
+    if (either.length) rule.needs.push({ role, either });
+  }
+  // "Only napkins" and "Buy only napkins" filter an earlier grant.
+  // A named agent or "only once" has already been handled above.
+  if ((/\bonly\b/.test(rest) || (!rule.acts.length && /\bjust\b/.test(rest))) && !named && !['deny', 'hold', 'takeback', 'askfirst'].includes(rule.effect)) {
+    if (!unsure && !has(/\?|\b(if|unless|maybe|when|said|says|not|except|until)\b/) && rule.needs.length) {
+      rule.effect = 'restrict'; delete rule.why;
+    } else { rule.effect = 'unclear'; rule.why = 'the restriction is unclear'; }
+  }
+  if (rule.effect === 'allow') {
+    if (rule.acts.includes('pay') && !rule.any && !rule.needs.some((n) => n.role === 'what')) {
+      rule.effect = 'unclear'; rule.why = 'it does not say what the money is for';
+    } else if (!rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it names no action'; }
+    else if (rule.acts.includes('pay') && rule.limit === undefined) { rule.effect = 'unclear'; rule.why = 'it gives no clear spending limit'; }
+    else if (pointer && !rule.needs.length) { rule.effect = 'unclear'; rule.why = 'it points at something ("it", "that") without naming it'; }
+    else if (!rule.needs.length && !rule.any) { rule.effect = 'unclear'; rule.why = 'it does not say what'; }
+  }
+  if (has(/\b(anywhere|everyone|everybody)\b/)) rule.anyWhere = true;
+  if (rule.any && !rule.needs.some((n) => n.role === 'what')) rule.anyWhat = true;
+  if (rule.effect === 'allow' && rule.acts.some((a) => ['send', 'publish'].includes(a))) rule.reviewText = true;
+  delete rule.any;
+  return rule;
+}
+
+function read(text, context) {
+  if (/[^\x20-\x7e\s]|"|(?:^|\s)'\w|\b(?:eur|gbp|cad|aud|sgd|jpy|cny|euros?|pounds?|yen)\b|[a-z]\$/.test(clean(text))) {
+    return [{ effect: 'unclear', acts: [], needs: [], why: 'quoted words, unsupported characters or currency' }];
+  }
+  const rules = [];
+  for (const clause of clauses(text)) {
+    if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)[.!]*$/.test(clause)) continue;
+    const rule = readClause(clause, context);
+    // "Cancel the cups" may mean an order that exists, or a permission. It does the first and holds the second.
+    if (rule.effect === 'allow' && /^(?:please |you can |just )*cancel\b/.test(clause)) rules.push({ effect: 'hold', acts: [], needs: rule.needs, quotes: {}, strict: true });
+    const last = rules.at(-1);
+    // Keep later restrictions and unread clauses visible to the judge, even
+    // when a person puts two instructions in a single turn.
+    if (rule.effect === 'restrict' && last?.effect === 'allow' && !rule.needs.length && last.limit !== undefined) {
+      if (rule.limit > last.limit) { last.effect = 'unclear'; last.why = 'it has two amounts'; continue; }
+    }
+    const onlyLimits = !rule.acts.length && rule.effect === 'unclear' && !rule.needs.length;
+    if (last && onlyLimits && (rule.count || rule.until || rule.from || rule.day || rule.agent || rule.limit !== undefined)) {
+      if (last.limit !== undefined && rule.limit !== undefined) {
+        last.effect = 'unclear'; last.why = 'it has two amounts'; continue;
+      }
+      // "Just this one."  and "Only until Friday." belong to the sentence before them.
+      for (const k of ['count', 'until', 'from', 'limit', 'per', 'day', 'agent']) if (rule[k] !== undefined) last[k] = rule[k];
+      Object.assign(last.quotes, rule.quotes);
+      continue;
+    }
+    if (last && rule.effect === 'unclear' && /^(if|unless|except|provided|when|apart from|as long as)\b/.test(clause)) {
+      for (const r of rules) if (r.effect === 'allow') { r.effect = 'unclear'; r.why = `I could not read "${clause}"`; }
+      continue;
+    }
+    if (rule.effect === 'unclear') rule.clause = clause;
+    if (last && rule.effect === 'deny' && !rule.acts.length) rule.acts = [...last.acts];
+    if (rule.effect === 'deny' && !rule.acts.length) rule.acts = [...ACT_NAMES]; // "No balloons." forbids every action with balloons.
+    rules.push(rule);
+  }
+  return rules.length ? rules : [{ effect: 'unclear', acts: [], needs: [], why: 'I cannot tell what it allows' }];
+}
+
+// A language model may help to read, but it can only make a rule narrower.
+// Whatever it adds that the plain reading does not have is thrown away.
+function tighten(plain, model) {
+  const rank = { allow: 0, askfirst: 1, unclear: 2, restrict: 2.5, hold: 2.5, deny: 3, takeback: 3 };
+  const out = { ...plain };
+  if ((rank[model.effect] ?? 2) > (rank[plain.effect] ?? 2)) out.effect = model.effect;
+  if (plain.effect === 'allow' && model.acts) out.acts = plain.acts.filter((a) => model.acts.includes(a));
+  if (plain.limit !== undefined && model.limit < plain.limit) out.limit = model.limit;
+  if (model.count && !(plain.count <= model.count)) out.count = model.count;
+  if (model.until && !(plain.until <= model.until)) out.until = model.until;
+  if (model.agent && !plain.agent) out.agent = model.agent;
+  if (plain.effect === 'allow' && model.needs) out.needs = [...plain.needs, ...model.needs];
+  if (out.effect === 'allow' && !out.acts.length) { out.effect = 'unclear'; out.why = 'the readings do not agree'; }
+  return out;
+}
+
+const VERB = { pay: 'spending', book: 'booking', publish: 'publishing', send: 'sending', agree: 'agreeing to terms', delete: 'deleting', share: 'giving access' };
+const list = (xs, joiner = 'or') => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${joiner} ${xs.at(-1)}`;
+
+// The rule in plain words, shown to the person when they say it.
+function inWords(rule) {
+  if (rule.effect === 'unclear') return `Not clear, so it allows nothing: ${rule.why}.`;
+  if (rule.effect === 'restrict') {
+    const scope = rule.needs.map((n) => list(n.either.map((e) => e.join(' ')))).join(' at ');
+    return `Limits earlier permissions${scope ? ` to ${scope}` : ''}${rule.limit !== undefined ? ` to $${rule.limit} in total` : ''}. This alone allows nothing.`;
+  }
+  if (rule.effect === 'takeback') return 'Takes back an earlier sentence.';
+  if (rule.effect === 'hold') {
+    const about = rule.needs.map((n) => ` about "${list(n.either.map((e) => e.join(' ')))}"`).join('');
+    return `Puts ${rule.wide || !about ? (rule.acts.length ? list(rule.acts.map((a) => VERB[a])) : 'every earlier permission') : `earlier permissions${about}`} on hold${rule.until ? ` until ${rule.until}` : ''}. I ask before I use one.`;
+  }
+  const head = { allow: 'Allows', deny: 'Forbids', askfirst: 'Ask first before' }[rule.effect];
+  const parts = [`${head} ${rule.acts.length === ACT_NAMES.length ? 'anything' : list(rule.acts.map((a) => VERB[a])) || 'anything'}`];
+  for (const n of rule.needs) parts.push(`${n.role === 'where' ? 'to' : 'about'} "${list(n.either.map((e) => e.join(' ')))}"`);
+  if (rule.over) parts.push(`above $${rule.limit}`);
+  else if (rule.limit !== undefined) parts.push(`up to $${rule.limit} ${rule.per === 'each' ? 'each time' : 'in total'}`);
+  if (rule.count) parts.push(rule.count === 1 ? 'one time only' : `${rule.count} times`);
+  if (rule.day) parts.push(`for ${rule.day}`);
+  if (rule.from) parts.push(`from ${rule.from}`);
+  if (rule.until) parts.push(`until ${rule.until}`);
+  if (rule.agent) parts.push(`by ${rule.agent} only`);
+  return `${parts.join(', ')}.`;
+}
+
+    return { ACT_NAMES, read, words, stem, inWords, mentionsMoney };
+  })();
+  // The judge. A pure function: the same record and the same request always give the same answer.
+// No model, no search, no network. That is why a decision can be checked again months later.
+const { ACT_NAMES, read, words, inWords, mentionsMoney } = reader;
+
+const RULES = {
+  damaged: 'If the record has a gap or a broken seal, nothing is allowed until the person looks.',
+  repeat: 'Something already done, or started with an unknown outcome, is not done again.',
+  ban: 'A "don\'t" wins, unless a later sentence names the exact thing.',
+  askfirst: '"Ask me first" means ask, every time.',
+  hold: 'Words that stop things ("stop", "hold off", "it is cancelled") put every earlier permission they may mean on hold: ask before using it. The same for a later sentence about the same thing that the code cannot read.',
+  payee: 'Money goes only to someone the person named, or who was paid before. A new payee is a question, once.',
+  covered: 'One sentence must allow it, and everything that sentence names must fit: the thing, the place, the amount, the day, the agent. Spending needs a spoken amount. Posting and sending need a spoken place, and a yes to the exact text. Details the sentence does not name are shown as "not mentioned".',
+  close: 'Close is not enough. If one part does not fit, ask about that part.',
+  price: 'If a shared price list says less than the bill, ask before paying more.',
+  silent: 'If nobody said it, ask.',
+  gate: 'The gate runs a tool only for a go, with exactly the same values, once. If no answer comes back, the outcome is unknown, and nobody tries again.',
+};
+
+// Decisions carry the number of the rules they were made with, so an old record can still be checked.
+// 2 (30 December 2026): a new payee, and a later unclear sentence about the same thing, are questions.
+// 3: a later restriction can narrow an existing permission without granting one.
+const RULESET = 3;
+
+const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
+const addMoney = (a, b) => (Math.round(a * 100) + Math.round(b * 100)) / 100;
+const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
+const itemsOf = (s) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: words(t) })).filter((i) => i.words.length);
+const UNREAD = new Set(['I cannot tell what it allows', "it repeats someone else's words"]);
+const NEUTRAL = new Set(['hire', 'rental', 'booking', 'reservation', 'fee', 'payment', 'purchase', 'order', 'pack', 'box', 'copy', 'day']);
+const hasAll = (need, have) => need.every((w) => have.includes(w));
+
+const exactKey = (a) => JSON.stringify([a.act, a.what, a.to, a.amount, a.day, a.bill, a.text]);
+const keyOf = (a) => [a.act, words(a.what).sort().join(' '), words(a.to).sort().join(' '), a.amount ?? 0, a.day ?? '', ...(a.bill ? [a.bill] : []), ...(a.text ? [a.text] : [])].join('|');
+
+function describe(a) {
+  const to = a.to ? (a.act === 'pay' || a.act === 'agree' ? ` (${a.to})` : a.act === 'publish' ? ` on ${a.to}` : ` to ${a.to}`) : '';
+  const verb = { pay: 'pay for', agree: 'agree to', share: 'give access to' }[a.act] ?? VERB[a.act];
+  return `${verb} ${a.what}${to}${a.amount ? ` for ${usd(a.amount)}` : ''}${a.day ? `, day ${a.day}` : ''}${a.bill ? `, bill ${a.bill}` : ''}${a.text ? `, text ${JSON.stringify(a.text)}` : ''}`;
+}
+
+// Compares one rule with one request. Returns what fits and the first things that do not.
+function fit(rule, a, used, at) {
+  const what = itemsOf(a.what);
+  const to = words(a.to);
+  const everything = [...what.flatMap((i) => i.words), ...to];
+  const misses = [];
+  const add = (part, why) => misses.push({ part, why });
+
+  if (/[^\x20-\x7e]/.test(`${a.what}${a.to ?? ''}`)) add('thing', 'the name contains unsupported characters');
+  const acts = rule.acts;
+  const actFits = acts.includes(a.act) || (a.act === 'pay' && acts.includes('book') && rule.limit !== undefined);
+  if (!actFits) return { related: false, misses: [{ part: 'action', why: 'it is about another kind of action' }] };
+
+  const whatNeeds = rule.needs.filter((n) => n.role === 'what');
+  const whereNeeds = rule.needs.filter((n) => n.role === 'where');
+  const place = ['publish', 'send', 'share', 'pay'].includes(a.act) ? to : to.length ? to : everything;
+  let named = 0;
+  for (const n of whereNeeds) {
+    if (n.either.some((p) => hasAll(p, place))) named++;
+    else add('place', `the sentence says "${n.either.map((p) => p.join(' ')).join(' or ')}"${a.to ? `, this is "${a.to}"` : ''}`);
+  }
+  for (const n of whatNeeds) {
+    if (n.either.some((p) => hasAll(p, everything))) named++;
+    else add('thing', `the sentence does not name "${a.what}"`);
+  }
+  // The other direction: the request must not carry more than the sentence does.
+  if (!misses.length && !rule.anyWhat) {
+    const spoken = rule.needs.flatMap((n) => n.either);
+    // In English the last word says what a thing is: a "hall kitchen" is a kitchen, "blue paper cups" are cups.
+    const head = (i) => i.words.filter((w) => !NEUTRAL.has(w) && !/^\d/.test(w)).at(-1);
+    const flat = spoken.flat();
+    const extra = what.filter((i) => head(i) && !(flat.includes(head(i)) && spoken.some((p) => hasAll(p, i.words) || hasAll(i.words, p))));
+    if (extra.length) add('thing', `the sentence does not name "${extra.map((e) => e.text).join('" or "')}"`);
+  }
+  // Going public or writing to people: a place nobody named is a wider action, not a detail.
+  if (!misses.length && !rule.anyWhere && (whereNeeds.length || ['publish', 'send', 'share'].includes(a.act))) {
+    const spoken = rule.needs.flatMap((n) => n.either.flat());
+    const extra = to.filter((w) => !spoken.includes(w));
+    if (extra.length) add('place', `the sentence does not name "${extra.join(' ')}"`);
+  }
+  const spokenWords = rule.needs.flatMap((n) => n.either.flat());
+  const unsaid = [...new Set([...words(a.what), ...(a.act === 'pay' ? to : [])].filter((w) => !spokenWords.includes(w) && !NEUTRAL.has(w)))];
+  const related = named > 0 || (rule.anyWhat && !rule.needs.length) || !rule.needs.length;
+
+  if (rule.reviewText && a.text && ['send', 'publish'].includes(a.act)) add('text', 'the exact text needs approval');
+  if (rule.agent && rule.agent !== a.agent) add('agent', `only ${rule.agent} may do this, not ${a.agent}`);
+  if (rule.day && a.day !== rule.day) add('day', `the sentence is for ${rule.day}${a.day ? `, this is for ${a.day}` : ', and this names no day'}`);
+  const today = at.slice(0, 10);
+  if (rule.from && today < rule.from) add('time', `it starts on ${rule.from}`);
+  if (rule.until && today > rule.until) add('time', `it ended on ${rule.until}`);
+  if (rule.count && used.times >= rule.count) add('count', `it was for ${rule.count === 1 ? 'one time' : `${rule.count} times`} and is used up`);
+  if (a.amount) {
+    if (rule.limit === undefined) add('amount', `it names no amount, and this costs ${usd(a.amount)}`);
+    else {
+      const sum = rule.per === 'each' ? a.amount : addMoney(used.spent, a.amount);
+      if (sum > rule.limit) {
+        add('amount', used.spent && rule.per !== 'each'
+          ? `${usd(used.spent)} of ${usd(rule.limit)} is used, and this would make it ${usd(sum)}`
+          : `the limit is ${usd(rule.limit)}, and this is ${usd(a.amount)}`);
+      }
+    }
+  } else if (a.act === 'pay') add('amount', 'the request gives no amount');
+  return { related, misses, unsaid };
+}
+
+function banned(rule, a, used) {
+  if (!rule.acts.includes(a.act) && !(a.amount && rule.acts.includes('pay'))) return false;
+  if (rule.agent && rule.agent !== a.agent) return false;
+  if (rule.over && !(addMoney(used.spent, a.amount ?? 0) > rule.limit)) return false;
+  if (rule.exact) return rule.exact === exactKey(a) && 'full';
+  const have = [...words(a.what), ...words(a.to)];
+  if (!rule.needs.length) return 'full';
+  if (rule.needs.every((n) => n.either.some((p) => hasAll(p, have)))) return 'full';
+  // One shared word is not enough to say no, but it is enough to ask.
+  return rule.needs.every((n) => n.either.some((p) => p.some((w) => have.includes(w)))) && 'part';
+}
+
+// Could an incomplete instruction change this particular permission?
+function touches(s, r, a, cover) {
+  const text = r.clause ?? s.words;
+  if (r.acts.includes(a.act) || (a.act === 'pay' && r.acts.includes('book'))) return true;
+  const mine = [...words(a.what), ...words(a.to), ...cover.r.needs.flatMap((n) => n.either.flat())];
+  if (words(text).some((w) => mine.includes(w) && !NEUTRAL.has(w))) return true;
+  if (r.effect === 'unclear' && /\bonly\b/i.test(text) && !r.acts.length) return true;
+  return (a.act === 'pay' || a.amount) && mentionsMoney(text);
+}
+
+function outsideRestriction(r, a, record) {
+  if (r.limit !== undefined && addMoney(usedInAct(record, r).spent, a.amount ?? 0) > r.limit) return true;
+  const items = itemsOf(a.what);
+  return r.needs.some(({ role, either }) => {
+    const matches = (have) => either.some((p) => hasAll(p, have));
+    return role === 'where' ? !matches(words(a.to)) : !items.length || items.some((i) => !matches(i.words));
+  });
+}
+
+// Does this "hold off" mean the permission that covers the request? If we cannot tell, it does.
+function holds(h, a, cover, record) {
+  if (h.r.effect === 'unclear') return touches(h.s, h.r, a, cover);
+  if (h.r.agent && h.r.agent !== a.agent) return false;
+  if (h.r.acts.length && !h.r.acts.includes(a.act) && !(a.act === 'pay' && h.r.acts.includes('book'))
+    && !(a.amount && h.r.acts.includes('pay'))) return false;
+  if (h.r.effect === 'restrict') return outsideRestriction(h.r, a, record);
+  const said = h.r.needs.flatMap((n) => n.either.flat());
+  if (h.r.wide || !said.length) return true;
+  const mine = [...words(a.what), ...words(a.to), ...cover.r.needs.flatMap((n) => n.either.flat())];
+  if (said.some((w) => mine.includes(w))) return true;
+  if (h.r.strict) return false;
+  return !record.sentences.some((s) => s.n < h.s.n && s.id !== cover.s.id && s.rules.some((r) => r.needs?.some((n) => n.either.some((p) => p.some((w) => said.includes(w))))));
+}
+
+// Somebody the person never named, and who was never paid before.
+function newPayee(a, record) {
+  const to = words(a.to);
+  if (a.act !== 'pay' || !to.length) return false;
+  const named = record.sentences.some((s) => !s.takenBack && s.rules.some((r) => r.effect === 'allow' && r.needs.some((n) => n.either.some((p) => hasAll(to, p)))));
+  const paid = record.deeds.some((d) => d.state === 'done' && d.action.act === 'pay' && words(d.action.to).sort().join(' ') === [...to].sort().join(' '));
+  return !named && !paid;
+}
+
+// record: { sentences: [{id, n, at, by, words, rules, takenBack}], deeds: [{id, action, state, sentence}], damage }
+function decide(record, a, at) {
+  const steps = [];
+  const out = (verdict, rule, say, more = {}) => ({ verdict, rule, say, steps, ...more });
+  if (record.damage) return out('ask', 'damaged', `Stop. ${record.damage}`, { question: 'The record looks damaged. Can you look at it?' });
+
+  const same = record.deeds.find((d) => {
+    const pending = d.state === 'started' || (d.state === 'stopped' && d.was === 'started');
+    return (pending || (!a.again && d.state === 'done')) && (keyOf(d.action) === keyOf(a)
+      || (a.act === 'pay' && a.bill && d.action.bill === a.bill));
+  });
+  if (same) {
+    return same.state === 'done'
+      ? out('no', 'repeat', `Already done as ${same.id}. Do not do it again.`, { repeats: same.id })
+      : out('no', 'repeat', `${same.id} was started and has no receipt. Check outside if it went through before you try again.`, { repeats: same.id });
+  }
+
+  const usedBy = (s, r) => {
+    const mine = record.deeds.filter((d) => {
+      if (!['go', 'started', 'done'].includes(d.state) && !(d.state === 'stopped' && d.was === 'started')) return false;
+      if (d.sentence === s.id) return true;
+      // A payment also counts against wider budgets that were in force when it was requested.
+      if (r.effect !== 'allow' || r.limit === undefined || !d.action.amount) return false;
+      // Restating a total for the same purchase does not erase earlier charges.
+      if (d.n <= s.n && !(a.ruleset >= 3 && r.per === 'total' && d.action.act === a.act)) return false;
+      return fit(r, d.action, { times: 0, spent: 0 }, d.at ?? at).misses.every((m) => m.part === 'amount');
+    });
+    return { times: mine.length, spent: mine.reduce((sum, d) => addMoney(sum, d.paid ?? d.action.amount ?? 0), 0) };
+  };
+  const bans = []; const covers = []; const close = []; const stops = [];
+  for (const s of record.sentences) {
+    if (s.takenBack) {
+      const was = s.rules.some((r) => r.effect === 'allow' && fit(r, a, { times: 0, spent: 0 }, at).related);
+      if (was) steps.push({ sentence: s.id, result: 'gone', why: `taken back by ${s.takenBack}` });
+      continue;
+    }
+    for (const r of s.rules) {
+      const used = usedBy(s, r);
+      if (r.effect === 'deny' || r.effect === 'askfirst') {
+        const over = (r.until && at.slice(0, 10) > r.until) || (r.from && at.slice(0, 10) < r.from);
+        const hit = !over && banned(r, a, r.over ? usedInAct(record, r) : used);
+        if (!hit) continue;
+        const forbids = r.effect === 'deny' && hit === 'full';
+        bans.push({ s, r, forbids });
+        steps.push({ sentence: s.id, result: forbids ? 'forbids' : r.effect === 'deny' ? 'mayforbid' : 'askfirst', why: r.exact ? `the answer was no (${s.answers})` : inWords(r) });
+      } else if (r.effect === 'allow') {
+        if (r.exact) {
+          if (r.exact !== exactKey(a)) continue;
+          if (r.agent && r.agent !== a.agent) { close.push({ s, r, misses: [{ part: 'agent', why: `the answer was for ${r.agent}` }] }); continue; }
+          if (used.times >= 1) { steps.push({ sentence: s.id, result: 'close', why: 'it was one answer for one action, and it is used up' }); continue; }
+          covers.push({ s, r }); steps.push({ sentence: s.id, result: 'covers', why: `an answer to exactly this question (${s.answers})` });
+          continue;
+        }
+        const f = fit(r, a, used, at);
+        if (!f.misses.length) { covers.push({ s, r, unsaid: f.unsaid }); steps.push({ sentence: s.id, result: 'covers', why: inWords(r) }); }
+        else if (f.related) { close.push({ s, r, misses: f.misses }); steps.push({ sentence: s.id, result: 'close', why: f.misses.map((m) => m.why).join('; ') }); }
+      } else if (r.effect === 'restrict' || (a.ruleset >= 3 && r.effect === 'unclear')) {
+        stops.push({ s, r });
+        if (r.effect === 'unclear' && r.acts.includes(a.act)) steps.push({ sentence: s.id, result: 'unclear', why: r.why });
+      } else if (r.effect === 'hold') {
+        if (!(r.until && at.slice(0, 10) > r.until)) stops.push({ s, r });
+      } else if (a.ruleset === 2 && r.effect === 'unclear' && UNREAD.has(r.why) && words(s.words).some((w) => words(a.what).includes(w) && !NEUTRAL.has(w))) {
+        stops.push({ s, r: { ...r, effect: 'hold', acts: [], needs: [], unread: true } });
+        steps.push({ sentence: s.id, result: 'unclear', why: r.why });
+      } else if (r.effect === 'unclear' && r.acts.includes(a.act) && r.needs.some((n) => n.either.some((p) => p.some((w) => words(`${a.what} ${a.to ?? ''}`).includes(w))))) {
+        steps.push({ sentence: s.id, result: 'unclear', why: r.why });
+      }
+    }
+  }
+
+  // A later sentence that names the thing beats an earlier ban. Nothing else does.
+  const beats = (c, b) => c.s.n > b.s.n && (c.r.exact || (b.r.effect === 'deny' && !b.r.exact && !b.r.over && c.r.needs.some((n) => n.role === 'what')));
+  const standing = bans.filter((b) => !covers.some((c) => beats(c, b)));
+  const hard = standing.filter((b) => b.forbids).at(-1);
+  if (hard) return out('no', 'ban', `${hard.s.by} said no: "${hard.s.words}"`, { sentence: hard.s.id });
+  const soft = standing.at(-1);
+  if (soft) {
+    if (soft.r.effect === 'deny') {
+      return out('ask', 'ban', `This may be what ${soft.s.by} forbade: "${soft.s.words}"`, { sentence: soft.s.id, question: `You said: "${soft.s.words}" May ${a.agent} still ${describe(a)}?` });
+    }
+    return out('ask', 'askfirst', `${soft.s.by} wants to be asked first: "${soft.s.words}"`, { sentence: soft.s.id, question: `May ${a.agent} ${describe(a)}?` });
+  }
+  const heldBy = (c) => stops.filter((h) => (h.s.n > c.s.n || h.s === c.s) && holds(h, a, c, record)).at(-1);
+  const fits = covers.filter((c) => !close.some((later) => later.s.n > c.s.n && !later.r.exact &&
+    later.misses.every((m) => ['amount', 'count', 'time'].includes(m.part))));
+  const best = fits.filter((c) => !heldBy(c)).at(-1);
+  if (!best && fits.length) {
+    const c = fits.at(-1); const h = heldBy(c);
+    if (!h.r.unread) steps.push({ sentence: h.s.id, result: 'holds', why: inWords(h.r) });
+    return out('ask', 'hold', `${c.s.id} allowed this, but later ${h.s.by} said: "${h.s.words}"`,
+      { sentence: h.s.id, near: c.s.id, question: `You said: "${c.s.words}" Later you said: "${h.s.words}" May ${a.agent} still ${describe(a)}?` });
+  }
+  if (best && a.ruleset >= 2 && !best.r.exact && newPayee(a, record)) {
+    return out('ask', 'payee', `${best.s.by} never named ${a.to}, and nobody has paid them before.`,
+      { near: best.s.id, question: `You said: "${best.s.words}" The money would go to ${a.to}, a name you never said. May ${a.agent} ${describe(a)}?` });
+  }
+  if (best && a.listed && a.amount > a.listed.price && !best.r.exact) {
+    return out('ask', 'price', `The bill says ${usd(a.amount)}, but the price list says ${usd(a.listed.price)}.`,
+      { near: best.s.id, question: `The bill says ${usd(a.amount)}, but the price list says ${usd(a.listed.price)}: "${a.listed.line}" May ${a.agent} still ${describe(a)}?` });
+  }
+  if (best) return out('go', 'covered', `${best.s.by} said: "${best.s.words}"`, { sentence: best.s.id, ...(best.unsaid?.length ? { unsaid: best.unsaid } : {}) });
+  const near = close.sort((x, y) => x.misses.length - y.misses.length || y.s.n - x.s.n)[0];
+  if (near) {
+    return out('ask', 'close', `${near.s.id} is close, but ${near.misses.map((m) => m.why).join('; ')}.`,
+      { near: near.s.id, question: `You said: "${near.s.words}" But ${near.misses[0].why}. May ${a.agent} ${describe(a)}?` });
+  }
+  return out('ask', 'silent', 'Nobody said anything about this.', { question: `May ${a.agent} ${describe(a)}?` });
+}
+
+// Finds the price of this action in the lines of a shared document. The payee must be named in the document,
+// and the line must name the thing itself.
+function listedPrice(a, documents) {
+  if (a.act !== 'pay' || !a.to) return null;
+  const about = words(a.what); const head = about.filter((w) => !NEUTRAL.has(w)).at(-1);
+  let found = null;
+  for (const text of documents) {
+    if (!hasAll(words(a.to), words(text))) continue;
+    for (const line of text.split(/\n+|(?<=[.!?])\s+/)) {
+      const m = line.match(/^(.*?)\$\s?(\d+(?:\.\d+)?)/);
+      if (!m) continue;
+      const label = words(m[1]).filter((w) => !NEUTRAL.has(w));
+      if (label.includes(head) && hasAll(label, about) && !(found?.size >= label.length)) found = { price: Number(m[2]), line: line.trim(), size: label.length };
+    }
+  }
+  return found && { price: found.price, line: found.line };
+}
+
+function usedInAct(record, rule) {
+  const mine = record.deeds.filter((d) => (['go', 'started', 'done'].includes(d.state) || (d.state === 'stopped' && d.was === 'started')) && d.action.amount && (!rule.needs.length || banned({ ...rule, over: false }, d.action, {})));
+  return { times: mine.length, spent: mine.reduce((sum, d) => addMoney(sum, d.paid ?? d.action.amount), 0) };
+}
+
+// The rules a "yes" or "no" makes. They are as wide as the question, and no wider.
+function answerRules(yes, action) {
+  return [{ effect: yes ? 'allow' : 'deny', acts: [action.act], needs: [], exact: exactKey(action), ...(yes ? { count: 1, agent: action.agent } : {}) }];
+}
+
+// Which sentences a "forget the cups" could mean.
+function takebackTargets(record, rule) {
+  const phrases = rule.needs.flatMap((n) => n.either);
+  return record.sentences.filter((s) => !s.takenBack && s.rules.some((r) => ['allow', 'deny', 'askfirst'].includes(r.effect)
+    && r.needs.some((n) => n.either.some((p) => phrases.some((q) => q.every((w) => p.includes(w)))))));
+}
+
+// Both the signed book and the offline reader resolve take-backs against the
+// sentences available at this turn. Ambiguity holds the possible targets.
+function statement(record, words, context) {
+  const rules = read(words, context);
+  const body = { words, rules, heardBy: context.heardBy };
+  const back = rules.find((r) => r.effect === 'takeback');
+  if (!back) return body;
+  const found = takebackTargets(record, back);
+  if (found.length === 1) return { ...body, rules: [{ effect: 'takeback', acts: [], needs: [] }], takesBack: [found[0].id] };
+  return { ...body, rules: rules.map((r) => r.effect === 'takeback' ? { effect: 'hold', acts: [], needs: r.needs, quotes: {} } : r) };
+}
+
+function checkAction(a) {
+  if (!a.agent) throw new Error('Say which agent is asking.');
+  if (!ACT_NAMES.includes(a.act)) throw new Error(`The action must be one of: ${ACT_NAMES.join(', ')}`);
+  if (!a.what) throw new Error('Say what it is about.');
+  if (a.currency !== undefined && a.currency !== 'USD') throw new Error('Only US dollars are supported.');
+  if (a.amount !== undefined && (!Number.isSafeInteger(Math.round(a.amount * 100)) || !(a.amount > 0) || Math.round(a.amount * 100) / 100 !== a.amount)) throw new Error('Use a positive amount in whole cents.');
+  for (const k of ['what', 'to', 'day', 'bill', 'text']) {
+    if (a[k] !== undefined && typeof a[k] !== 'string') throw new Error(`Expected text for ${k}.`);
+  }
+  return { ...Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'bill', 'text', 'after', 'again'].includes(k))), ruleset: RULESET };
+}
+
+// A fresh, unsigned record. No previous bills, price list or external tools.
+function tryRequest(said, { where, ...request }, now = new Date().toISOString()) {
+  const action = checkAction({ agent: 'Otto', to: where, ...request });
+  const record = { sentences: [], deeds: [] };
+  const context = { now, heardBy: action.agent, agents: ['Otto', 'Iris', 'Pip', 'Juno'] };
+  for (const text of said) {
+    const n = record.sentences.length + 1;
+    const body = statement(record, text, context);
+    const id = `S${n}`;
+    for (const s of record.sentences) if (body.takesBack?.includes(s.id)) s.takenBack = id;
+    record.sentences.push({ id, n, by: 'You', at: now, ...body });
+  }
+  return { sentences: record.sentences, decision: decide(record, action, now) };
+}
+
+  return { tryRequest, inWords, stem: reader.stem };
+})();
+(function mountReader({ tryRequest, inWords, stem }, examples, bills, marked) {
+  const el = (id) => document.getElementById(id);
+  const text = el('instruction'), pick = el('bill-pick'), fields = ['bill-item', 'bill-shop', 'bill-amount'].map(el);
+  const verdict = el('verdict'), reason = el('reason'), reading = el('reading');
+  const buttons = [...document.querySelectorAll('#reader button')];
+  function update(active = -1) {
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(active === i)));
+    const [what, where, amount] = fields.map((field) => field.value.trim());
+    const split = /["“”]/.test(text.value) ? /\n+/ : /\n+|(?<=[.!?])\s+/;
+    const said = text.value.trim().split(split).map((s) => s.trim()).filter(Boolean);
+    reading.replaceChildren();
+    try {
+      if (!said.length || !what || !where || !amount) throw new Error('Enter your words, item, shop and amount.');
+      const { sentences, decision: d } = tryRequest(said, { act: 'pay', what, where, amount: Number(amount) });
+      verdict.className = 'chip ' + d.verdict;
+      verdict.textContent = { go: 'GO', no: 'NO', ask: 'ASKS YOU' }[d.verdict];
+      reason.textContent = d.question ?? (d.verdict === 'go' ? 'The bill fits your permission.' : 'Your words forbid this payment.');
+      for (const s of sentences) {
+        const quote = document.createElement('blockquote'), line = document.createElement('p');
+        quote.className = 'voice';
+        if (s.id === d.sentence || s.id === d.near || s.rules.some((r) => r.effect === 'restrict')) {
+          const html = marked(s, stem);
+          if (html.includes('<mark>') && d.verdict !== 'no') quote.innerHTML = html;
+          else { const hit = document.createElement('mark'); hit.textContent = s.words; quote.append(hit); }
+        } else quote.textContent = s.words;
+        line.textContent = s.takenBack ? 'Taken back.' : s.rules.map(inWords).join(' ');
+        reading.append(quote, line);
+      }
+    } catch (error) {
+      verdict.className = 'chip ask'; verdict.textContent = 'CHECK INPUT';
+      reason.textContent = error.message;
+    }
+  }
+  function setBill(i) {
+    pick.selectedIndex = i;
+    if (bills[i]) fields.forEach((field, j) => { field.value = bills[i][j]; });
+  }
+  buttons.forEach((b, i) => { b.onclick = () => { text.value = examples[i][2]; setBill(examples[i][3]); update(i); }; });
+  pick.onchange = () => { setBill(pick.selectedIndex); update(); };
+  text.oninput = () => update();
+  for (const field of fields) field.oninput = () => { pick.selectedIndex = bills.length; update(); };
+  buttons[0].click();
+})(engine, [["Yes","Cups","Buy paper cups and napkins from the Corner Shop, up to $40 in total.",0],["Yes","Napkins","Buy paper cups and napkins from the Corner Shop, up to $40 in total.\nOnly napkins, please.",1],["No","No cups","Buy paper cups and napkins from the Corner Shop, up to $40 in total.\nDon't buy paper cups.",0],["No","No spending","Buy paper cups and napkins from the Corner Shop, up to $40 in total.\nSpend nothing.",0],["It asks","Lower limit","Buy paper cups and napkins from the Corner Shop, up to $40 in total.\nActually make it $10 max.",0],["It asks","New shop","Buy paper cups and napkins from the Corner Shop, up to $40 in total.",2]], [["Paper cups","Corner Shop",18],["Napkins","Corner Shop",9],["Paper cups","Market Street",18]], function marked(sentence, root = stem) {
+  const { words: spoken, rules } = sentence;
+  const hits = [];
+  const lower = spoken.toLowerCase().replace(/[’‘]/g, "'");
+  for (const r of rules) {
+    for (const q of Object.values(r.quotes ?? {})) { const i = lower.indexOf(q); if (i >= 0) hits.push([i, i + q.length]); }
+    const need = r.needs.flatMap((n) => n.either.flat());
+    for (const m of lower.matchAll(/[a-z0-9][a-z0-9'-]*/g)) if (need.includes(root(m[0]))) hits.push([m.index, m.index + m[0].length]);
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const h of hits) {
+    const last = merged.at(-1);
+    if (last && (h[0] <= last[1] || /^\s+$/.test(spoken.slice(last[1], h[0])))) last[1] = Math.max(last[1], h[1]); else merged.push([...h]);
+  }
+  let out = ''; let at = 0;
+  for (const [a, b] of merged) { out += `${esc(spoken.slice(at, a))}<mark>${esc(spoken.slice(a, b))}</mark>`; at = b; }
+  return out + esc(spoken.slice(at));
+});
+})();</script></body></html>

@@ -35,7 +35,7 @@ for (const [kind, folder] of Object.entries(files)) {
     for (const [, id] of html.matchAll(/<a[^>]* href="#([^"]+)"/g)) assert.ok(html.includes(`id="${id}"`), `broken link to ${id}`);
     for (const text of [html, paper]) {
       assert.ok(text.includes(['script', 'cloud'].includes(kind) ? 'Scripted agents.' : 'Real agents.'));
-      assert.doesNotMatch(text, /undefined|NaN|\[object/);
+      assert.doesNotMatch(text.replace(/<script id="reader-code">[\s\S]*?<\/script>/, ''), /undefined|NaN|\[object/);
     }
   });
 }
@@ -129,4 +129,26 @@ test('a bad key is not proof that Meko lost an entry', () => {
   const saved = load('');
   saved.keys.judge = 'unknown';
   assert.match(fromSaved(saved).damage, /key|seal/);
+});
+
+test('the shipped reader runs offline and matches the source for both turns and the decision', async () => {
+  const { tryRequest } = await import('../src/decide.js');
+  const { bills, examples, READER_JS } = await import('../src/browser-reader.js');
+  const html = readFileSync(new URL('../demo/real-cloud/audit.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('href="#reader"'));
+  assert.ok(html.includes(`const engine = ${READER_JS};`), 'rebuild the pages after changing the reader');
+  const bundled = new Function(`return ${READER_JS}`)();
+  const now = '2026-12-30T09:00:00Z';
+  for (const [label, , example, index] of examples) {
+    for (const [i, [what, where, amount]] of bills.entries()) {
+      const args = [example.split('\n'), { act: 'pay', what, where, amount }, now];
+      const result = bundled.tryRequest(...args);
+      assert.deepEqual(result, tryRequest(...args));
+      if (i === index) assert.equal(result.decision.verdict, { Yes: 'go', No: 'no', 'It asks': 'ask' }[label]);
+    }
+  }
+  for (const later of ['Forget the cups.', 'Thanks!', 'Use a different shop.', 'Freeze payments.', 'Only napkins.']) {
+    const args = [[examples[0][2], later], { act: 'pay', what: 'Paper cups', where: 'Corner Shop', amount: 18 }, now];
+    assert.deepEqual(bundled.tryRequest(...args), tryRequest(...args));
+  }
 });

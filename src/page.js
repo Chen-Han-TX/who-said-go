@@ -1,5 +1,6 @@
 // The audit page: one HTML file, made only from the record. It works without a network and prints as a report.
 // Blue text is a person's own words. Everything else was written by a program.
+import { READER_HTML, READER_CSS, READER_JS, examples, bills, mountReader } from './browser-reader.js';
 import { stem, words } from './read.js';
 import { RULES } from './decide.js';
 import { SEAL_JS, proofJson } from './browser-check.js';
@@ -7,14 +8,14 @@ import { restingOn } from './record.js';
 import { answerTo, blockedLine, compare, count, dayName, deedWords, esc, headline, howHeard, isCopy, isQuestion, sessionOf, status, thing, time, usd, vendor, whatThisIs, when } from './tell.js';
 
 // Marks the exact words in the sentence that carry the decision.
-function marked(sentence) {
+function marked(sentence, root = stem) {
   const { words: spoken, rules } = sentence;
   const hits = [];
   const lower = spoken.toLowerCase().replace(/[’‘]/g, "'");
   for (const r of rules) {
     for (const q of Object.values(r.quotes ?? {})) { const i = lower.indexOf(q); if (i >= 0) hits.push([i, i + q.length]); }
     const need = r.needs.flatMap((n) => n.either.flat());
-    for (const m of lower.matchAll(/[a-z0-9][a-z0-9'-]*/g)) if (need.includes(stem(m[0]))) hits.push([m.index, m.index + m[0].length]);
+    for (const m of lower.matchAll(/[a-z0-9][a-z0-9'-]*/g)) if (need.includes(root(m[0]))) hits.push([m.index, m.index + m[0].length]);
   }
   hits.sort((a, b) => a[0] - b[0]);
   const merged = [];
@@ -266,8 +267,8 @@ export function page(h, { note = '', other = null, print = null, sql = null } = 
   const books = compare(h);
   const links = other ? [other].flat() : [];
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? ${esc(h.config.name.replace(/ \d+$/, ''))}</title><style>${CSS}</style></head><body>
-<header><p class="brand">Who Said Go</p><h1>Every action here leads back to something <span class="voice">${esc(person)} said</span>.</h1>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who said go? ${esc(h.config.name.replace(/ \d+$/, ''))}</title><style>${CSS}${READER_CSS}</style></head><body>
+<header><p class="brand">Who Said Go <a href="#reader">Type your own sentence ↓</a></p><h1>Every action here leads back to something <span class="voice">${esc(person)} said</span>.</h1>
 <p class="lead">Who Said Go is a memory and a gate for AI agents. The memory keeps what ${esc(person)} said and every decision. The gate holds the keys to the bank, the notice boards and the mail, and it opens only if ${esc(person)}'s words allow the action.</p>
 <p class="faint">The memory is Meko, open source software from Yugabyte. It lets agents from different companies share what they know.${h.run?.meko === 'cloud' ? ` This story ran on Meko Cloud, Yugabyte's hosted version. The page was built from what the cloud gave back.` : ''}</p>
 <p class="stats">${h.config.agents.length} AI agents worked for ${esc(person)}. They asked ${count(h.deeds.length, 'time')}. ${count(done.length, 'thing was', 'things were')} done, and ${usd(spent)} was spent. ${h.blocked.length ? `The gate stopped ${count(h.blocked.length, 'attempt')}. ` : ''}${waiting ? `${count(waiting, 'question waits', 'questions wait')} for ${esc(person)}.` : ''}</p>
@@ -277,6 +278,7 @@ ${kind ? `<p class="kind"><strong>${kind[0]}</strong> ${esc(kind[1])}${links.map
 ${sealPanel(h)}
 <main><section class="list" id="list" aria-label="What the agents did"><h2>What the agents did</h2><ol>${rows}</ol></section>
 <section class="detail" aria-live="polite"><a class="back" href="#list">Back to the list</a>${h.deeds.map((d) => trail(d, h)).join('')}${h.blocked.map((b) => blockedArticle(b, h)).join('')}${h.sentences.map((s) => sentenceArticle(s, h)).join('')}<button type="button" class="more" hidden>More below</button></section></main>
+${READER_HTML}
 ${testPanel(h)}
 ${h.run?.notes?.length ? `<section class="wide" id="surprises"><h2>What surprised us</h2><p class="narrow folded" hidden>Folded while the clock runs, because it gives the answer away.</p><p class="narrow">Written by us after reading the ${count(h.run.runs.length, 'session')}. The rest of this page comes from the record, the bank's list and the agents' logs.</p><ul class="surprises">${h.run.notes.map((n) => `<li><h3>${esc(n.title)}</h3><p>${esc(n.words)} <a href="#${esc(n.see)}">${n.see.startsWith('run') ? `Session ${esc(n.see.slice(4))}` : esc(n.see)}</a></p></li>`).join('')}</ul></section>` : ''}
 <section class="wide"><h2>Recorded words from ${esc(person)}</h2><ol class="said">${h.sentences.map((s) => {
@@ -301,7 +303,12 @@ ${h.town ? `<li>The bank's list${h.run?.runs ? " and the agents' logs" : ''} on 
 <li>What it cannot know: what an agent does with a tool that is not behind the gate. And whoever controls the computer that runs the gate could take its keys.</li></ul>
 ${print ? `<p><a href="${esc(print)}">Open the short report for printing</a></p>` : ''}
 <details><summary>The rules</summary><ol>${Object.entries(RULES).filter(([k]) => !early || !['hold', 'payee'].includes(k)).map(([, r]) => `<li>${esc(r)}</li>`).join('')}</ol>${early ? '<p class="faint">These are the rules this record was made with. Since 30 December 2026 there are two more: words that stop things put earlier permissions on hold, and a payee the person never named is a question.</p>' : ''}</details></section>
-${h.proof ? `<script type="application/json" id="proof">${proofJson(h.proof, person, h.sentences)}</script>` : ''}<script>${JS}${SEAL_JS}</script></body></html>`;
+${h.proof ? `<script type="application/json" id="proof">${proofJson(h.proof, person, h.sentences)}</script>` : ''}<script>${JS}${SEAL_JS}</script>
+<script id="reader-code">(() => {
+const esc = ${esc};
+const engine = ${READER_JS};
+(${mountReader})(engine, ${JSON.stringify(examples)}, ${JSON.stringify(bills)}, ${marked});
+})();</script></body></html>`;
 }
 
 const CSS = `
