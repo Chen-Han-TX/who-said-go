@@ -6,18 +6,20 @@ Who Said Go makes every agent ask first: *which sentence allows this?* It answer
 
 ![The audit page. One changed word, and the seal check in the browser turns red.](docs/audit.png)
 
+**[Watch the film, 3 minutes](https://youtu.be/o-XM0KgsZJ8)** · **[Open the record of the real run](https://chen-han-tx.github.io/who-said-go/demo/real-cloud/audit.html)** · **[Open the scripted story](https://chen-han-tx.github.io/who-said-go/demo/audit.html)**
+
 ## See it now
 
-Nothing to install. Get this folder (clone it, or download the zip) and open these files in a browser:
+The two pages above run in your browser, with nothing to install. The same files are in this folder:
 
 | | Real agents | Scripted story |
 |---|---|---|
 | Who acts | Claude and Codex, 12 sessions | a script, so it always plays the same way |
 | Where Meko ran | Meko Cloud | this computer, then again on Meko Cloud |
-| Audit page | `demo/real-cloud/audit.html` | `demo/audit.html` |
-| Short report, ready to print | `demo/real-cloud/report.html` | `demo/report.html` |
+| Audit page | [`demo/real-cloud/audit.html`](https://chen-han-tx.github.io/who-said-go/demo/real-cloud/audit.html) | [`demo/audit.html`](https://chen-han-tx.github.io/who-said-go/demo/audit.html) |
+| Short report, ready to print | [`demo/real-cloud/report.html`](https://chen-han-tx.github.io/who-said-go/demo/real-cloud/report.html) | [`demo/report.html`](https://chen-han-tx.github.io/who-said-go/demo/report.html) |
 
-The scripted story as it came back from the cloud: `demo/cloud/audit.html`.
+The scripted story as it came back from the cloud: [`demo/cloud/audit.html`](https://chen-han-tx.github.io/who-said-go/demo/cloud/audit.html).
 
 Press **Check all seals** on the audit page, then change one word. We tried this in Chrome and in the Firefox and WebKit engines.
 
