@@ -2,7 +2,7 @@
 // Why two places: by Meko's docs, memories, files and team knowledge stay in the datapack tools, and an app that
 // needs tables creates a Postgres database in the datapack (AMP): https://docs.mekodata.ai/use-meko/amp/
 // Any Postgres works. The address comes from WHOSAIDGO_PG_URL. Tried with PGlite and PostgreSQL 17,
-// not yet with YugabyteDB or Meko Cloud.
+// not with YugabyteDB or in a Meko Cloud database (AMP).
 import { readFileSync } from 'node:fs';
 import { hash } from './seal.js';
 

@@ -32,9 +32,10 @@ export const SAID = [
 
 export async function open({ dir, name, vendors, clock }) {
   const old = new Book({ dir });
+  if (old.config && process.argv.includes('--cloud')) throw new Error(`There is already a cloud record in ${dir}. The free plan counts every datapack ever made, so we do not replace it.`);
   if (old.config) await old.destroy();
   const agents = Object.keys(vendors);
-  const book = await Book.create({ dir, clock, name: `${name} ${Date.now()}`, person: 'Maya', passphrase, agents });
+  const book = await Book.create({ dir, clock, name: process.argv.includes('--cloud') ? name : `${name} ${Date.now()}`, person: 'Maya', passphrase, agents, datapack: process.env.WHOSAIDGO_DATAPACK });
   const town = await startTown({ clock, bills: structuredClone(BILLS), inbox: Object.fromEntries(agents.map((a) => [a, []])), loseAnswerFor: ['A-2'] });
   delete town.town.bills['A-2']; delete town.town.bills['C-2']; delete town.town.bills['C-3']; // They come later.
   const tokens = agentTokens(dir, agents);

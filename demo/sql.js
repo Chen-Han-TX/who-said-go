@@ -8,7 +8,7 @@ import { here } from './setup.js';
 
 const { version: lite } = JSON.parse(readFileSync(here('../node_modules/@electric-sql/pglite/package.json'), 'utf8'));
 const db = new PGlite();
-for (const folder of ['.', 'real', 'real-1']) {
+for (const folder of ['.', 'cloud', 'real', 'real-1']) {
   const h = fromSaved(JSON.parse(readFileSync(here(`${folder}/history.json`), 'utf8')));
   const copied = await copyTo(db, h);
   const { version, answers } = await askAll(db, h);

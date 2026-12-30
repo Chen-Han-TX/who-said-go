@@ -7,6 +7,7 @@ import { here } from './setup.js';
 
 const PAGES = {
   '.': [['real/audit.html', 'the run with real agents']],
+  cloud: [['../audit.html', 'the same story on local Meko'], ['../real/audit.html', 'the run with real agents']],
   real: [['../audit.html', 'the scripted story'], ['../real-1/audit.html', 'our first run, with older rules']],
   'real-1': [['../real/audit.html', 'the newer run']],
 };

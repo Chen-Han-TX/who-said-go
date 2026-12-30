@@ -9,7 +9,7 @@ import { compare } from '../src/tell.js';
 import { connect, rows } from '../src/postgres.js';
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../demo/${name}history.json`, import.meta.url), 'utf8'));
-const files = { script: '', real: 'real/', 'first real run': 'real-1/' };
+const files = { script: '', cloud: 'cloud/', real: 'real/', 'first real run': 'real-1/' };
 
 for (const [kind, folder] of Object.entries(files)) {
   test(`${kind}: the saved record checks out from its seals alone`, () => {
@@ -34,7 +34,7 @@ for (const [kind, folder] of Object.entries(files)) {
     for (const id of [...h.deeds.map((d) => d.id), ...h.sentences.map((s) => s.id), ...h.blocked.map((b) => `B${b.n}`)]) assert.ok(html.includes(`<article id="${id}"`), id);
     for (const [, id] of html.matchAll(/<a[^>]* href="#([^"]+)"/g)) assert.ok(html.includes(`id="${id}"`), `broken link to ${id}`);
     for (const text of [html, paper]) {
-      assert.ok(text.includes(kind === 'script' ? 'Scripted agents.' : 'Real agents.'));
+      assert.ok(text.includes(['script', 'cloud'].includes(kind) ? 'Scripted agents.' : 'Real agents.'));
       assert.doesNotMatch(text, /undefined|NaN|\[object/);
     }
   });

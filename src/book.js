@@ -1,4 +1,5 @@
 // The record book: it keeps every sentence, decision and receipt in Meko and lets the judge decide.
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { Meko } from './meko.js';
@@ -9,6 +10,9 @@ import { createKeys, hash, loadKey, loadPeople, seal } from './seal.js';
 
 const SETUP = '0'.repeat(32); // Meko asks for a conversation id even when there is none yet.
 const NEAR_MEMORY = 0.3; // cosine
+const NEAR_CLOUD = 0.3; // the cloud's own rerank score, 0 to 1
+const WAIT = 60_000; // The cloud shows a new turn after some seconds.
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Book {
   constructor({ dir = '.whosaidgo', meko = new Meko(), clock = () => new Date().toISOString() } = {}) {
@@ -19,10 +23,11 @@ export class Book {
     }
   }
 
-  static async create({ name, person, passphrase, agents = [], ...options }) {
+  static async create({ name, person, passphrase, agents = [], datapack, ...options }) {
     const book = new Book(options);
     if (book.config) throw new Error(`There is already a record book in ${book.dir}`);
-    const pack = await book.meko.call('datapack_create', { name, conversation_id: SETUP });
+    // An empty datapack you already have can be used again. The cloud's Free plan counts every one ever made.
+    const pack = datapack ? { datapack_id: datapack } : await book.meko.call('datapack_create', { name, conversation_id: SETUP });
     await book.meko.call('datapack_update', { datapack_id: pack.datapack_id, conversation_id: SETUP, description: `Who Said Go: what ${person} said, and what agents did because of it` });
     book.people = createKeys(book.dir, person, passphrase);
     book.config = { name, person, agents, datapack: pack.datapack_id };
@@ -37,7 +42,7 @@ export class Book {
   async room(who) {
     this.rooms[who] ??= (await this.meko.call('conversation_create', {
       datapack_id: this.config.datapack, agent_id: who, session_id: `${this.config.datapack}/${who}`,
-      title: who === this.voice ? `What ${this.config.person} said` : `What ${who} asked and did`, metadata: { whosaidgo: 1 },
+      title: who === this.voice ? `What ${this.config.person} said` : `What ${who} asked and did`, metadata: JSON.stringify({ whosaidgo: 1 }),
     })).id;
     return this.rooms[who];
   }
@@ -45,21 +50,33 @@ export class Book {
   async turns() {
     if (!this.config) throw new Error('No record book here yet. Run: whosaidgo init');
     const { datapack } = this.config;
-    const turns = [];
     const { conversations } = await this.meko.call('conversation_list', { datapack_id: datapack, conversation_id: SETUP, limit: 200 });
-    for (const c of conversations) {
+    return (await Promise.all(conversations.map(async (c) => {
+      const turns = [];
       for (let offset = 0; ; offset += 100) {
         const page = await this.meko.call('conversation_get', { datapack_id: datapack, conversation_id: c.id, agent_id: c.agent_id, include_messages: true, limit: 100, offset });
         for (const m of page.messages ?? []) turns.push({ text: m.metadata?.entry, seal: m.metadata?.seal, shown: m.input, conversation: c.id, agent: c.agent_id, at: m.created_at });
         if ((page.messages ?? []).length < 100) break;
       }
-    }
-    return turns;
+      return turns;
+    }))).flat();
   }
 
   async load() {
-    const checked = verifyTurns(await this.turns(), this.people, this.head());
+    const checked = verifyTurns(await this.latest(), this.people, this.head());
     return { ...checked, record: build(checked.entries, checked.damage) };
+  }
+
+  async latest() {
+    let turns = await this.turns();
+    // The cloud saves a turn in the background. Wait for the last one we wrote, and never decide without it.
+    // If it does not come, the damage stays, and everything stops.
+    const short = () => { const { damage, entries } = verifyTurns(turns, this.people, this.head()); return damage && entries.length < this.head()?.n; };
+    for (const end = Date.now() + WAIT; short() && Date.now() < end && await this.meko.isCloud();) {
+      await pause(1000);
+      turns = await this.turns();
+    }
+    return turns;
   }
 
   head() {
@@ -72,7 +89,7 @@ export class Book {
     const lock = join(this.dir, 'lock');
     for (let tries = 0; ; tries++) {
       try { mkdirSync(lock); break; } catch {
-        if (tries > 200) throw new Error(`Another program is writing. If not, delete ${lock}`);
+        if (tries > 200 && !(tries < 2400 && await this.meko.isCloud())) throw new Error(`Another program is writing. If not, delete ${lock}`);
         await new Promise((r) => setTimeout(r, 50));
       }
     }
@@ -85,7 +102,7 @@ export class Book {
     const text = JSON.stringify(entry);
     await this.meko.call('conversation_add_message', {
       datapack_id: this.config.datapack, conversation_id: await this.room(room), agent_id: room, seed: hash(text),
-      ...turn, metadata: { entry: text, seal: seal(text, key) },
+      ...turn, metadata: JSON.stringify({ entry: text, seal: seal(text, key) }),
     });
     book.tip = { n: entry.n, hash: hash(text) };
     book.entries.push(entry);
@@ -93,10 +110,10 @@ export class Book {
     return entry;
   }
 
-  async remember(room, content, metadata, role = 'assistant') {
+  async remember(room, text, metadata) {
     const { results } = await this.meko.call('memory_add', {
       datapack_id: this.config.datapack, conversation_id: await this.room(room), agent_id: room,
-      messages: [{ role, name: room, content }], metadata,
+      text, metadata: JSON.stringify(metadata),
     });
     return results[0].id;
   }
@@ -148,7 +165,7 @@ export class Book {
       const reading = body.answers ? `${body.yes ? 'Yes' : 'No'} to exactly ${body.answers}.` : body.takesBack ? `Takes back ${body.takesBack.join(', ')}.` : body.rules.map(inWords).join(' ');
       const entry = await this.append(book, this.voice, { kind: 'said', id, by: this.config.person, ...body }, { input: body.words, output: `${id}. ${reading}` }, key);
       // The reading also becomes a Meko memory, so agents find it by meaning. It is a signpost, never proof.
-      await this.remember(this.voice, this.signpost(entry), { kind: 'reading', sentence: id }, 'user');
+      await this.remember(this.voice, this.signpost(entry), { kind: 'reading', sentence: id });
       return { ...entry, reading };
     });
   }
@@ -203,12 +220,40 @@ export class Book {
   }
 
   async lookUp(agent, question) {
-    const near = await this.meko.call('context_search', { datapack_id: this.config.datapack, conversation_id: await this.room(agent), agent_id: agent, query: question, limit: 5 });
-    const know = near.results.knowledge_base ?? [];
+    const base = { datapack_id: this.config.datapack, conversation_id: await this.room(agent), agent_id: agent };
+    const near = await this.meko.call('context_search', { ...base, query: question, limit: 5 });
+    const know = await this.knowledge(base, question, near, 5);
     return {
       documents: know.filter((k) => k.metadata_filters?.source !== 'memory').map((k) => k.chunk_text),
       lessons: know.filter((k) => k.metadata_filters?.source === 'memory').map((k) => `${k.metadata_filters.agent_id}: ${k.chunk_text}`),
     };
+  }
+
+  // The cloud's context_search left out a promoted lesson that knowledgebase_search found, so there we ask both.
+  // Its rerank score is low for a long sentence, even a fitting one, and good for the name of a place.
+  async knowledge(base, query, near, limit) {
+    if (!await this.meko.isCloud()) return near.results.knowledge_base ?? [];
+    const { results } = await this.meko.call('knowledgebase_search', { ...base, query, limit });
+    return results.filter((k) => k.rerank_score >= NEAR_CLOUD).map((k) => ({ ...k, distance: 0 }));
+  }
+
+  // Every signpost. Local Meko can filter a search. The cloud cannot, but it can list every memory, page by page.
+  // Its list leaves out our metadata, so we ask for that only when a text is not one we wrote.
+  async signposts(base, sentences) {
+    if (!await this.meko.isCloud()) return (await this.meko.call('memory_search', { ...base, query: `${this.config.person} said (S1): what may be done`, limit: 100, filters: { kind: 'reading' } })).results;
+    const known = new Set(sentences.map((s) => this.signpost(s)));
+    const odd = (await this.memories(base)).filter((m) => m.agent_id === this.voice && !known.has(m.data));
+    const full = await Promise.all(odd.map((m) => this.meko.call('memory_get_by_id', { ...base, memory_id: m.id })));
+    return full.filter((m) => m.metadata?.kind === 'reading');
+  }
+
+  async memories(base) {
+    const all = [];
+    for (let page = 1; ; page++) {
+      const { memories, total_pages: pages } = await this.meko.call('memory_get_all', { ...base, page, page_size: 100 });
+      all.push(...memories);
+      if (page >= (pages ?? 1)) return all;
+    }
   }
 
   // Something the gate did not let through.
@@ -226,7 +271,7 @@ export class Book {
     const base = { datapack_id: this.config.datapack, conversation_id: room, agent_id: action.agent };
     const [near, signposts] = await Promise.all([
       this.meko.call('context_search', { ...base, query, limit: 8 }),
-      this.meko.call('memory_search', { ...base, query: `${this.config.person} said (S1): what may be done`, limit: 100, filters: { kind: 'reading' } }),
+      this.signposts(base, book.record.sentences),
     ]);
     const about = words(action.what);
     const close = (near.results.memory ?? []).filter((m) => m.raw_similarity_score >= NEAR_MEMORY);
@@ -235,8 +280,8 @@ export class Book {
       if (m.metadata?.kind !== 'heard' || !words(m.metadata.words).some((w) => about.includes(w))) continue;
       if (!heard.some((h) => h.words === m.metadata.words)) heard.push({ from: m.metadata.from, words: m.metadata.words, by: m.agent_id });
     }
-    const know = (near.results.knowledge_base ?? []).filter((k) => k.distance <= 0.6);
-    const warnings = signposts.results.flatMap((m) => {
+    const know = (await this.knowledge(base, action.to ?? action.what, near, 8)).filter((k) => k.distance <= 0.6);
+    const warnings = signposts.flatMap((m) => {
       const s = book.record.sentences.find((x) => x.id === m.metadata.sentence);
       return s && m.memory !== this.signpost(s) ? [{ kind: 'rewritten', sentence: s.id, now: m.memory }] : s ? [] : [{ kind: 'invented', now: m.memory }];
     });
@@ -305,14 +350,31 @@ export class Book {
 
   async addDocument(agent, path) {
     const base = { datapack_id: this.config.datapack, conversation_id: await this.room(agent), agent_id: agent };
-    const up = await this.meko.call('knowledgebase_upload_file', { ...base, path: resolve(path) });
+    const up = await this.meko.isCloud() ? await this.upload(base, path) : await this.meko.call('knowledgebase_upload_file', { ...base, path: resolve(path) });
     for (let i = 0; i < 60; i++) {
       const s = await this.meko.call('knowledgebase_document_status', { ...base, document_key: up.document_key });
       if (s.state === 'completed') return { name: basename(path), key: up.document_key };
-      if (s.state === 'failed') throw new Error(`Meko could not read ${path}: ${s.message}`);
-      await new Promise((r) => setTimeout(r, 300));
+      if (['failed', 'abandoned', 'oversized'].includes(s.state)) throw new Error(`Meko could not read ${path}: ${s.message}`);
+      await pause(up.wait ?? 300);
     }
     throw new Error(`Meko did not finish reading ${path}`);
+  }
+
+  // The cloud gives an address for one file, and we send the bytes there.
+  async upload(base, path) {
+    const bytes = readFileSync(path);
+    const up = await this.meko.call('knowledgebase_upload_document', {
+      ...base, filename: basename(path), size: bytes.length, content_hash: createHash('sha256').update(bytes).digest('hex'),
+      content_head_base64: bytes.subarray(0, 3072).toString('base64'),
+    });
+    if (!up.already_uploaded) {
+      const form = new FormData();
+      for (const [k, v] of Object.entries(up.fields)) form.append(k, v);
+      form.append('file', new Blob([bytes]), basename(path)); // The file must come last.
+      const reply = await fetch(up.url, { method: 'POST', body: form });
+      if (!reply.ok) throw new Error(`The upload of ${path} was refused: ${reply.status}`);
+    }
+    return { document_key: up.key, wait: 2000 };
   }
 
   // ---- Looking back ----
@@ -327,7 +389,7 @@ export class Book {
   // Everything needed to check the record later without Meko. It holds public keys only.
   async save() {
     const { name, person, agents } = this.config;
-    return { config: { name, person, agents }, keys: this.people.keys, head: this.head(), turns: await this.turns() };
+    return { config: { name, person, agents }, keys: this.people.keys, head: this.head(), turns: await this.latest() };
   }
 
   async history() { return fromSaved(await this.save()); }
@@ -335,6 +397,8 @@ export class Book {
   // Meko's own call log for an agent: what it looked up before each decision.
   async lookups(agent) {
     const thread = await this.meko.rest(`/datapacks/${this.config.datapack}/conversations/${await this.room(agent)}`);
+    // The cloud names the same log "processing_steps".
+    if (await this.meko.isCloud()) return thread.conversation.thread.map((t) => ({ input: t.input, calls: (t.processing_steps ?? []).filter((c) => /_/.test(c.name) && c.name !== 'llm_invoke').map((c) => ({ tool: c.name, ms: c.duration_ms, ...(c.detail ? { found: parseInt(c.detail, 10) || 0 } : {}) })) }));
     return thread.conversation.thread.map((t) => ({ input: t.input, calls: t.calls.map((c) => ({ tool: c.tool, ms: c.ms, found: c.memory_n + c.kb_n + c.conversation_n })) }));
   }
 

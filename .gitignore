@@ -3,6 +3,7 @@ node_modules/
 .review/
 .DS_Store
 demo/.book/
+demo/.book-cloud/
 .whosaidgo/
 demo/.real/
 film/voice/

@@ -1,5 +1,5 @@
 // A small client for Meko's MCP and REST endpoints. No dependencies.
-// The same code reaches Meko Cloud later: set WHOSAIDGO_MEKO_URL and WHOSAIDGO_MEKO_TOKEN.
+// The same code reaches local Meko and Meko Cloud. For the cloud, set WHOSAIDGO_MEKO_URL and WHOSAIDGO_MEKO_TOKEN.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +14,12 @@ export class Meko {
     this.nextId = 1;
   }
 
+  // Only local Meko can read a file from this computer's disk, so that tool tells the two apart. Asked once.
+  isCloud() {
+    this.cloud ??= this.rpc('tools/list', {}).then(({ tools }) => !tools.some((t) => t.name === 'knowledgebase_upload_file'));
+    return this.cloud;
+  }
+
   async rpc(method, params) {
     let reply;
     try {
@@ -23,11 +29,12 @@ export class Meko {
           'content-type': 'application/json',
           accept: 'application/json, text/event-stream',
           authorization: `Bearer ${this.token}`,
+          'user-agent': 'whosaidgo/0.2',
         },
         body: JSON.stringify({ jsonrpc: '2.0', id: this.nextId++, method, params }),
       });
     } catch {
-      throw new MekoError(`Meko does not answer at ${this.url}. Start it with scripts/meko.sh start`);
+      throw new MekoError(`Meko does not answer at ${this.url}.${/127\.0\.0\.1|localhost/.test(this.url) ? ' Start it with scripts/meko.sh start' : ''}`);
     }
     if (!reply.ok) throw new MekoError(`Meko said ${reply.status} to ${method}`);
     const type = reply.headers.get('content-type') ?? '';
@@ -48,10 +55,11 @@ export class Meko {
   }
 
   async rest(path, { method = 'GET', body } = {}) {
-    const base = this.url.replace(/\/mcp\/?$/, '/api/v1');
+    // Local: the same address. Cloud: mcp.mekodata.ai has its REST at api.mekodata.ai.
+    const base = this.url.replace(/^(https:\/\/)mcp\./, '$1api.').replace(/\/mcp\/?$/, '/api/v1');
     const reply = await fetch(base + path, {
       method,
-      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', 'user-agent': 'whosaidgo/0.2' },
       body: body && JSON.stringify(body),
     });
     const text = await reply.text();
