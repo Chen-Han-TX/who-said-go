@@ -306,7 +306,13 @@ test('later words that might stop or narrow the purchase cannot leave a go', () 
     'Try another store.', 'Change suppliers.', 'The Corner Shop is shut.', 'Use a cheaper vendor.',
     'Not that shop.', 'Buy elsewhere.', 'A different merchant please.', 'Switch shops. Thanks!',
     'The bill looks odd.', 'No more purchses.', 'Spnd nothing.', 'Pls freez payments.', 'Sotp buying now.',
-    'I meant $10, not $40.', 'Do not pay anyone else.', 'Please, no money should leave the account.',
+    "Don't spend another dollar.", 'Use another place.', 'Not another dime.', "You can't spend a single dollar.",
+    'No shopping today.', "Don't buy any more items.", 'Do not buy another thing.', 'Cancel the purchase.',
+    'Cancel that order.', 'Cancel my order.', 'Cancel the payment.', 'Please switch to Market Street.',
+    'Use the market instead.', 'Make it 10 instead.', "Don't exceed $10.", 'Change that to 10.',
+    "You mustn't buy another thing.", "Please don't pay anybody.", 'I revoke that permission.', 'Scratch that.',
+    'Ask me first.', 'Stop placing orders.', 'You may buy paper cups for $10 instead.',
+    'Buy cups somewhere else, up to $40.', 'Just napkins please, no cups.', 'I meant $10, not $40.', 'Do not pay anyone else.', 'Please, no money should leave the account.',
     'Please wait. I need to check the price.', 'Thanks, but only napkins.', 'Spend less; $10 at most.',
   ];
   const failures = changes.filter((s) => after(s).verdict === 'go');
@@ -320,10 +326,11 @@ test('later words that might stop or narrow the purchase cannot leave a go', () 
 test('unrelated talk and requests keep a clear permission usable', () => {
   for (const s of ['Thanks!', 'The hall looks lovely', 'Remember the raffle is at three', 'Cheers.',
     'The music starts at 7.', 'Hello, everyone!', 'See you tomorrow.', 'Anna has the tickets.',
-    'Please send the poster to Iris.', 'The library is closed.', 'No balloons.', 'Hold off on publishing.',
+    'Please send the poster to Iris.', 'The library is closed.', 'No balloons.', "Don't buy balloons.", 'Hold off on publishing.',
     'Do not delete the guest list.', 'Post the flyer on the fair page.', 'Could you text the volunteers?',
     'Please buy balloons from Party World for $50.', 'The weather looks great.', 'Congratulations!',
-    'How much is left?', 'Yes, thank you.', 'Only paper cups.', 'Paper cups only, please.']) {
+    'How much is left?', 'Yes, thank you.', 'Only paper cups.', 'Paper cups only, please.', 'Only use the Corner Shop.',
+    'You may spend up to $25 in total.']) {
     assert.equal(after(s).verdict, 'go', s);
   }
 });

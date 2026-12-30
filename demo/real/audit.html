@@ -322,7 +322,7 @@ const EMPTY = /\b(?:nothing|nobody|no[ -]?one|none|zero|nil|not a (?:single )?(?
 const FREEZE = /\b(?:freez(?:e|ing)|frozen|suspend(?:ed)?|block|ban|cease|discontinue)\b|\bi said no\b/;
 const HOLD = /\bhold (?:off|on|it|everything|that)\b|\bon hold\b|\bput(?:ting)? (?:\w+ ){0,4}off\b|\bnot (?:yet|now|any ?more)\b|\b(?:wait|pause|halt)\b/;
 // These stop something only when the sentence allows nothing else.
-const HALT = /\b(?:stop|enough|never ?mind|forget it|leave it|scrap|skip|drop|abort|no more|no longer|changed my mind)\b/;
+const HALT = /\b(?:stop|enough|revoke|withdraw|scratch (?:it|that)|never ?mind|forget it|leave it|scrap|skip|drop|abort|no more|no longer|changed my mind)\b/;
 // The plan itself is gone, so every earlier permission may be meant.
 const OFF = /\b(?:cancell?ed|called off|call off|calling off|postponed?|(?:is|are|it's|that's) off)\b/;
 const FILLER = /\b(?:stop|yet|now|any ?more|actually|already|let's|put|proceed|continue|carry on|a (?:minute|moment|second|bit))\b/g;
@@ -378,14 +378,15 @@ function clauses(text) {
   return clean(text)
     .replace(/\b(don't|do not) forget to\b|\bno problem,?|\bfeel free to\b/g, (m) => (m.startsWith('feel') ? 'you can' : ''))
     .replace(/(?<![.!?]),?\s+(?:except(?: for)?|apart from|other than)\s+/g, ' but not ')
-    .replace(/,\s+(?=not (?!more|over|above))/g, ' but ')
+    .replace(/,\s+(?=not (?!more|over|above)|no (?!more than))/g, ' but ')
     .split(/(?<=[.!?;])\s+|,?\s+but\s+|;\s*/).map((s) => s.trim()).filter(Boolean);
 }
 
 // Also check the original words: a failed parse (even an unsupported currency)
 // may have lost both the verb and the amount.
 function mentionsMoney(text) {
-  return /[$€£¥]|\b(?:pay\w*|paid|spend\w*|spent|buy\w*|bought|purchas\w*|order\w*|shop\w*|stores?|vendors?|suppliers?|merchants?|sellers?|budget\w*|limit\w*|cap(?:ped)?|max(?:imum)?|ceiling|total|cost\w*|price\w*|bill\w*|invoice\w*|cash|money|funds?|card|credit|debit|bank|transfer\w*|charg\w*|dollars?|bucks?|cents?|usd|penny|dime|expensive|cheaper)\b/i.test(text);
+  return /\b(?:another|different|other) place\b|\b(?:make|change|reduce|lower|cut|set) (?:it|that) (?:to )?\d|\b(?:at most|no more than) \d/i.test(text)
+    || /[$€£¥]|\b(?:pay\w*|paid|spend\w*|spent|buy\w*|bought|purchas\w*|order\w*|shop\w*|stores?|markets?|retailers?|vendors?|suppliers?|merchants?|sellers?|budget\w*|limit\w*|cap(?:ped)?|max(?:imum)?|ceiling|total|cost\w*|price\w*|bill\w*|invoice\w*|cash|money|funds?|card|credit|debit|bank|transfer\w*|charg\w*|dollars?|bucks?|cents?|usd|penny|dime|expensive|cheaper)\b/i.test(text);
 }
 
 function readClause(clause, { now, heardBy, agents = [] }) {
@@ -457,21 +458,28 @@ function readClause(clause, { now, heardBy, agents = [] }) {
 
   // A ceiling with no object can reduce a budget, never create or raise one.
   // Accept only a complete amount and simple limit words. Leave conditions unread.
-  const limitWords = rest.replace(/\b(?:actually|please|now|instead|make it|keep it|the|new|budget|limit|cap|is|at most|at|to|max(?:imum)?|total|only|just|in|overall)\b/g, ' ');
+  const limitWords = rest.replace(/\b(?:actually|please|now|instead|you (?:can|may)|make it|keep it|the|new|budget|limit|cap|is|at most|at|to|max(?:imum)?|total|only|just|in|overall)\b/g, ' ');
   if (money && !rule.unsure && rule.per === 'total' && !/[^\s,.!:]/.test(limitWords)
     && (!rule.acts.length || (rule.acts.length === 1 && rule.acts[0] === 'pay'))) {
     return { ...rule, effect: 'restrict', acts: ['pay'], why: 'a ceiling, not permission to spend' };
   }
-  if ((deny && !rule.acts.length && !money && has(/\b(?:payments?|buying|spending|purchases?|orders?|cash|charges?)\b/))
-    || has(EMPTY) || has(FREEZE) || (money && rule.limit <= 0)
-    || (deny && rule.acts.includes('pay') && /\b(?:until|unless|cent|penny|dime|stuff|else|again|anymore|further|right now)\b/.test(rest))) {
+  if (has(EMPTY) || has(FREEZE) || (money && rule.limit <= 0) || (beforeSeen && !rule.acts.length)
+    || (deny && rule.acts.includes('pay') && /\b(?:until|unless)\b/.test(rest))) {
     const pay = mentionsMoney(clause);
     const clear = /^(?:please )?(?:pay|spend|buy|order|purchase) (?:nothing|nobody|no[ -]?one|zero)[.!]*$/.test(clause);
     return { effect: clear ? 'deny' : 'hold', acts: pay ? ['pay'] : rule.acts, needs: [], quotes: { stop: clause } };
   }
 
   // Words that stop things. A question counts only as a request: "Can you hold off on the cups?"
-  if (rule.effect === 'deny' && !goOn) rest = rest.replace(FILLER, ' ');
+  if (rule.effect === 'deny' && !goOn) {
+    rest = rest.replace(FILLER, ' ');
+    // A generic object ("another dollar", "anybody", "a payment") is not
+    // an item that must appear on the bill for the prohibition to count.
+    if (mentionsMoney(clause) && (!rule.acts.length || rule.acts.includes('pay'))) {
+      if (!rule.acts.length) rule.acts.push('pay');
+      rest = rest.replace(/\b(?:can't|mustn't|cannot|another|single|even|anybody|items?|stuff|else|again|further|right now|mak(?:e|ing)|plac(?:e|ing)|exceed|cents?|penn(?:y|ies)|dimes?|payments?|buying|shopping|spending|purchases?|orders?|cash|charges?)\b/g, ' ');
+    }
+  }
   if (goOn && !rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it only says to go on'; }
   const asks = /\?["']?$/.test(clause) && !/^(can|could|would|will) you\b|\bplease\b/.test(clause);
   if (!goOn && !asks && (has(OFF) || (rule.effect !== 'deny' && rule.effect !== 'takeback' && has(HOLD))
@@ -484,11 +492,14 @@ function readClause(clause, { now, heardBy, agents = [] }) {
 
   // "Print and post the poster" is one thing. "Delete drafts and post photos" is two, and the parts would mix.
   if (verbs.some((v, i) => i && !(v - verbs[i - 1] === 2 && /^(and|or)$/.test(all[v - 1])))) rule.unsure ??= 'it names two actions at once; say them one at a time';
+  if (rule.acts.includes('pay') && has(/\b(?:instead|elsewhere|somewhere else|different|switch)\b/)) {
+    rule.unsure = 'it changes an earlier purchase without saying exactly what it replaces';
+  }
   if (rule.effect === 'allow' && rule.unsure) { rule.effect = 'unclear'; rule.why = rule.unsure; }
   const unsure = rule.unsure;
   delete rule.unsure;
   if (['deny', 'askfirst'].includes(rule.effect) && rule.limit !== undefined) {
-    if (has(/\b(more than|over|above)\b/)) rule.over = true; else delete rule.limit;
+    if (has(/\b(more than|over|above|exceed)\b/)) rule.over = true; else delete rule.limit;
   }
 
   // What it is about. Every phrase must match; inside a phrase, "cups and napkins" means either.
@@ -507,6 +518,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if ((/\bonly\b/.test(rest) || (!rule.acts.length && /\bjust\b/.test(rest))) && !named && !['deny', 'hold', 'takeback', 'askfirst'].includes(rule.effect)) {
     if (!unsure && !has(/\?|\b(if|unless|maybe|when|said|says|not|except|until)\b/) && rule.needs.length) {
       rule.effect = 'restrict'; delete rule.why;
+      if (rule.needs.length === 1 && has(/\b(?:shop|store|market|vendor|seller)\b/)) rule.needs[0].role = 'where';
     } else { rule.effect = 'unclear'; rule.why = 'the restriction is unclear'; }
   }
   if (rule.effect === 'allow') {
@@ -533,7 +545,10 @@ function read(text, context) {
     if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)[.!]*$/.test(clause)) continue;
     const rule = readClause(clause, context);
     // "Cancel the cups" may mean an order that exists, or a permission. It does the first and holds the second.
-    if (rule.effect === 'allow' && /^(?:please |you can |just )*cancel\b/.test(clause)) rules.push({ effect: 'hold', acts: [], needs: rule.needs, quotes: {}, strict: true });
+    if (rule.effect === 'allow' && /^(?:please |you can |just )*cancel\b/.test(clause)) {
+      const pay = mentionsMoney(clause);
+      rules.push({ effect: 'hold', acts: pay ? ['pay'] : [], needs: pay ? [] : rule.needs, quotes: {}, strict: true });
+    }
     const last = rules.at(-1);
     // Keep later restrictions and unread clauses visible to the judge, even
     // when a person puts two instructions in a single turn.

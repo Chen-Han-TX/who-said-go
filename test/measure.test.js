@@ -21,3 +21,27 @@ test('count unsafe approvals and unnecessary questions separately, honour altern
   assert.deepEqual(result.failures.map((f) => [f.case, f.got]), [[1, 'go'], [2, 'ask'], [3, 'no']]);
   assert.throws(() => measure([go, { ...go, action: { ...go.action, amount: -2 } }]), /Case 2: Use a positive amount/);
 });
+
+test('offline requests match Book.say and Book.judge with storage and pricing stubbed', async () => {
+  const { Book } = await import('../src/book.js');
+  const { build } = await import('../src/record.js');
+  const { tryRequest } = await import('../src/decide.js');
+  const now = '2026-12-30T09:00:00Z';
+  for (const { said, action } of examples) {
+    const entries = [];
+    const book = new Book({ meko: {}, clock: () => now });
+    book.config = { person: 'You', agents: ['Otto', 'Iris', 'Pip', 'Juno'] };
+    book.load = async () => ({ record: build(entries) });
+    book.speak = async (make) => {
+      const n = entries.length + 1;
+      const entry = { kind: 'said', id: `S${n}`, by: 'You', at: now, n, ...make(await book.load()) };
+      entries.push(entry);
+      return entry;
+    };
+    book.withPrice = async (request) => request;
+    for (const sentence of said) await book.say(sentence, { heardBy: 'Otto' });
+    const { where, ...request } = action;
+    const decision = await book.judge({ agent: 'Otto', ...request, to: where });
+    assert.deepEqual(tryRequest(said, action, now).decision, decision);
+  }
+});
