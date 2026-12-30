@@ -229,3 +229,58 @@ test('a narrower review rule survives a later title', () => {
   const record = said(LIST, "Send the notice to the parents' list.");
   check(record, { agent: 'Pip', act: 'send', what: 'notice', to: "parents' list" }, 'ask', 'askfirst');
 });
+
+// ---- Found by an outside judge on 30 December 2026: "stop" in everyday words did not stop a payment. ----
+const now = { ruleset: 2 };
+const DECO = 'Buy decorations, up to $100.';
+const deco = pay('decorations', 50, now);
+test('stop words of every kind put an earlier permission on hold', () => {
+  for (const words of ['Hold off on the decorations.', 'The bake sale is cancelled.', 'Stop.', 'Wait.', 'Hold on.', 'No.', "Don't.", "Don't do it.", 'Never mind.', 'Forget it.', 'Not yet.',
+    'Please hold off on buying the decorations.', 'Can you hold off on the decorations?', 'Cancel the decorations.', "Let's skip the decorations.", 'Put the decorations on hold.',
+    'Tom said the fair is called off.', 'We already have enough decorations.', 'Ana has the decorations.', 'Decorations are too expensive.', 'Hi Juno. The bake sale is cancelled.', 'Do not proceed.', 'Abort.', 'Pause the shopping.']) {
+    const d = check(said(DECO, words), deco, 'ask', 'hold');
+    assert.ok(d.question.includes(words), words);
+  }
+  for (const words of ['Stop spending.', 'No more spending.', 'No decorations.', 'Stop buying decorations.', "Don't buy the decorations yet."]) check(said(DECO, words), deco, 'no', 'ban');
+});
+test('a stop about one thing leaves the other permissions alone', () => {
+  check(said(DECO, CUPS, 'Hold off on the decorations.'), pay('paper cups', 5, now), 'go', 'covered');
+  check(said(DECO, 'Cancel the old guest list.'), deco, 'go', 'covered');
+});
+test('words that only sound like a stop change nothing', () => {
+  for (const words of ["Don't stop.", "Don't wait for me.", 'No need to wait.', 'Can we stop at the shop?', 'How much is left?', 'You can post the poster at the bus shelter.']) check(said(DECO, words), deco, 'go', 'covered');
+});
+test('after a stop, a yes to the question or a new sentence lets it go on', () => {
+  const record = said(DECO, 'Stop.');
+  record.sentences.push({ id: 'S3', n: 3, by: 'Maya', at: AT, words: 'Yes.', answers: 'D1', rules: answerRules(true, deco) });
+  check(record, deco, 'go', 'covered');
+  check(said(DECO, 'Stop.', DECO), deco, 'go', 'covered');
+  const yesThenStop = said(DECO); yesThenStop.sentences.push({ id: 'S2', n: 2, by: 'Maya', at: AT, words: 'Yes.', answers: 'D1', rules: answerRules(true, deco) });
+  yesThenStop.sentences.push({ ...said('Stop.').sentences[0], id: 'S3', n: 3 });
+  check(yesThenStop, deco, 'ask', 'hold');
+});
+test('a stop with an end date ends', () => {
+  const record = said(DECO, 'Hold off on the decorations until Friday.');
+  check(record, deco, 'ask', 'hold', '2027-01-08T10:00:00Z');
+  check(record, deco, 'go', 'covered', '2027-01-09T10:00:00Z');
+});
+test('"hold off on posting" is not a permission to post', () => {
+  for (const words of ['Hold off on posting the poster on the library board.', 'Please hold off on posting the poster on the library board.']) assert.notEqual(decide(said(words), publish('poster', 'library board', now), AT).verdict, 'go');
+});
+test('a payee nobody named is a question, once', () => {
+  const fake = pay('Hillside Hall hire', 150, { to: 'Quick Cash Ltd', day: '2027-01-16', ...now });
+  assert.match(check(said(HALL), fake, 'ask', 'payee').question, /Quick Cash Ltd, a name you never said/);
+  check(said(HALL), { ...fake, to: 'Hillside Hall', amount: 120 }, 'go', 'covered');
+  const shop = pay('decorations', 20, { to: 'Party World', ...now });
+  check(said(DECO), shop, 'ask', 'payee');
+  check(did(said(DECO), { ...shop, what: 'balloons' }, { sentence: 'S9' }), shop, 'go', 'covered');
+});
+test('a decision made before these rules can still be checked', () => {
+  const { ruleset, ...old } = pay('decorations', 20, { to: 'Party World', ...now });
+  assert.equal(ruleset, 2);
+  check(said(DECO), old, 'go', 'covered');
+});
+test('"spend up to $100 on decorations" is about decorations', () => {
+  check(said('You can spend up to $100 on decorations.'), deco, 'go', 'covered');
+  check(said('You can spend up to $100 on decorations.'), pay('balloons', 5, now), 'ask', 'silent');
+});

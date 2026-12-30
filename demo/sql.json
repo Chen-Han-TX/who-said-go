@@ -1,14 +1,14 @@
 {
  "engine": "PGlite 0.6.4, which is PostgreSQL 19.0 compiled to WebAssembly",
- "at": "2026-12-29",
- "last": "5906b2be2bbcbd34817ecf49498e425263a0926e59dabed122922dac2921f95b",
+ "at": "2026-12-30",
+ "last": "1990e7c4a9f0dd9620d034cd5c7cf01bc72464077ead6f108b7023903283f327",
  "answers": [
   {
    "id": "allowed",
    "ask": "What was done because of each sentence, and what did it cost?",
    "sql": "select s.id as sentence, s.words,\n       string_agg(d.id || ' ' || d.agent, ', ' order by d.n) as actions,\n       sum(r.paid) as spent\nfrom whosaidgo.sentences s\njoin whosaidgo.decisions d on d.record = s.record and d.sentence_id = s.id and d.verdict = 'go'\njoin whosaidgo.receipts r on r.record = d.record and r.decision_id = d.id\nwhere s.record = $1\ngroup by s.id, s.n, s.words\norder by s.n",
    "params": [
-    "Bake sale, scripted 1798577826902"
+    "Bake sale, scripted 1798614197122"
    ],
    "columns": [
     "sentence",
@@ -25,7 +25,7 @@
     ],
     [
      "S4",
-     "Buy paper cups and napkins, no more than $40 in total.",
+     "Buy paper cups and napkins from the Corner Shop, no more than $40 in total.",
      "D13 Otto",
      "18"
     ],
@@ -55,7 +55,7 @@
    "ask": "Which actions got a go, but have no receipt?",
    "sql": "select d.id as action, d.agent, d.act || ' ' || d.what as wanted,\n       case d.state\n         when 'go' then 'allowed, not used yet'\n         when 'started' then 'started, outcome unknown'\n         when 'stopped' then 'the words were taken back'\n         when 'failed' then 'closed without a receipt'\n         else 'done, but no receipt was kept'\n       end as why\nfrom whosaidgo.decisions d\nleft join whosaidgo.receipts r on r.record = d.record and r.decision_id = d.id\nwhere d.record = $1 and d.verdict = 'go' and r.decision_id is null\norder by d.n",
    "params": [
-    "Bake sale, scripted 1798577826902"
+    "Bake sale, scripted 1798614197122"
    ],
    "columns": [
     "action",
@@ -84,7 +84,7 @@
    "ask": "If Maya takes back S1, what does it touch?",
    "sql": "with recursive touched as (\n  select id from whosaidgo.decisions\n  where record = $1 and sentence_id = $2 and state in ('go', 'started', 'done')\n  union\n  select d.id from touched t\n  join whosaidgo.rests_on r on r.record = $1 and r.on_id = t.id\n  join whosaidgo.decisions d on d.record = $1 and d.id = r.decision_id\n  where d.state in ('go', 'started', 'done')\n)\nselect d.id as action, d.agent, d.act || ' ' || d.what as what,\n       case when d.sentence_id <> $2 then 'rests on those, look again'\n            when d.state = 'done' then 'already done'\n            when d.state = 'started' then 'started, look outside'\n            else 'would stop' end as then\nfrom touched t\njoin whosaidgo.decisions d on d.record = $1 and d.id = t.id\norder by d.n",
    "params": [
-    "Bake sale, scripted 1798577826902",
+    "Bake sale, scripted 1798614197122",
     "S1"
    ],
    "columns": [

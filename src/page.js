@@ -103,6 +103,8 @@ function trail(d, h) {
     covered: `<p>Answer: <strong>go</strong>. ${sentence?.answers ? `${esc(person)} had said yes to exactly this${d.action.text ? ' text' : ''}.` : `One sentence allows it, and everything it names fits.${d.action.text ? ` <strong>It names the notice, not its text. ${esc(person)} had not seen the text.</strong>` : ''}`}</p>`,
     repeat: `<p>Answer: <strong>no</strong>. ${d.repeats ? `See ${link(d.repeats)}. ${esc(d.say)}` : ''}</p>`,
     ban: `<p>Answer: <strong>${d.verdict}</strong>. ${esc(RULES.ban)}</p>`,
+    hold: `<p>Answer: <strong>ask ${esc(person)}</strong>. An earlier sentence allowed it. Then ${esc(person)} said: ${sentence ? `“${esc(sentence.words)}”` : ''} Nothing goes on without a question.</p>`,
+    payee: `<p>Answer: <strong>ask ${esc(person)}</strong>. ${esc(person)}'s words would cover it. But ${esc(person)} never named ${esc(d.action.to)}, and nobody has paid them before.</p>`,
     askfirst: `<p>Answer: <strong>ask ${esc(person)}</strong>. ${esc(person)} wanted to see it first.</p>`,
     close: `<p>Answer: <strong>ask ${esc(person)}</strong>. There is a sentence that comes close, but close is not enough.</p>`,
     price: `<p>Answer: <strong>ask ${esc(person)}</strong>. ${esc(person)}'s words would cover it. But the bill says ${usd(d.action.amount ?? 0)}, and the shared price list says ${usd(d.action.listed?.price ?? 0)}: “${esc(d.action.listed?.line)}”</p>`,
@@ -260,6 +262,7 @@ export function page(h, { note = '', other = null, print = null, sql = null } = 
   }).join('');
   const others = [...new Map(h.deeds.flatMap((d) => d.heard.filter((x) => !isCopy(x, h)).map((x) => [x.words, { ...x, id: d.id }])).reverse()).values()].reverse();
   const kind = whatThisIs(h);
+  const early = h.deeds.some((d) => !d.action.ruleset); // made before the two newest rules
   const books = compare(h);
   const links = other ? [other].flat() : [];
 
@@ -297,7 +300,7 @@ ${books ? `<li>${books.allFit ? 'The bank, the boards and the mailing list show 
 ${h.town ? `<li>The bank's list${h.run?.runs ? " and the agents' logs" : ''} on this page are plain copies. They carry no seal.</li>` : ''}
 <li>What it cannot know: what an agent does with a tool that is not behind the gate. And whoever controls the computer that runs the gate could take its keys.</li></ul>
 ${print ? `<p><a href="${esc(print)}">Open the short report for printing</a></p>` : ''}
-<details><summary>The rules</summary><ol>${Object.values(RULES).map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details></section>
+<details><summary>The rules</summary><ol>${Object.entries(RULES).filter(([k]) => !early || !['hold', 'payee'].includes(k)).map(([, r]) => `<li>${esc(r)}</li>`).join('')}</ol>${early ? '<p class="faint">These are the rules this record was made with. Since 30 December 2026 there are two more: words that stop things put earlier permissions on hold, and a payee the person never named is a question.</p>' : ''}</details></section>
 ${h.proof ? `<script type="application/json" id="proof">${proofJson(h.proof, person, h.sentences)}</script>` : ''}<script>${JS}${SEAL_JS}</script></body></html>`;
 }
 

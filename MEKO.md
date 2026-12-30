@@ -29,8 +29,8 @@ Real decision trace from the demo (REST, shortened):
 
 ```json
 {"input": "May I pay for paper cups (Corner Shop) for $18?",
- "output": "GO. Maya said: \"Buy paper cups and napkins, no more than $40 in total.\"",
- "reasoning": "Rule: covered.\nS4 covers: Allows spending, about \"paper cup or napkin\", up to $40 in total.",
+ "output": "GO. Maya said: \"Buy paper cups and napkins from the Corner Shop, no more than $40 in total.\"",
+ "reasoning": "Rule: covered.\nS4 covers: Allows spending, about \"paper cup or napkin\", to \"corner shop\", up to $40 in total.",
  "plan": ["start D12", "do it", "report the receipt for D12"],
  "calls": [{"tool": "memory_search", "ms": 15, "memory_n": 8, "ok": true}]}
 ```

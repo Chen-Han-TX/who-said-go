@@ -7,6 +7,8 @@ export const RULES = {
   repeat: 'Something already done, or started with an unknown outcome, is not done again.',
   ban: 'A "don\'t" wins, unless a later sentence names the exact thing.',
   askfirst: '"Ask me first" means ask, every time.',
+  hold: 'Words that stop things ("stop", "hold off", "it is cancelled") put every earlier permission they may mean on hold: ask before using it. The same for a later sentence about the same thing that the code cannot read.',
+  payee: 'Money goes only to someone the person named, or who was paid before. A new payee is a question, once.',
   covered: 'One sentence must allow it, and everything that sentence names must fit: the thing, the place, the amount, the day, the agent. Spending needs a spoken amount. Posting and sending need a spoken place, and a yes to the exact text. Details the sentence does not name are shown as "not mentioned".',
   close: 'Close is not enough. If one part does not fit, ask about that part.',
   price: 'If a shared price list says less than the bill, ask before paying more.',
@@ -14,10 +16,15 @@ export const RULES = {
   gate: 'The gate runs a tool only for a go, with exactly the same values, once. If no answer comes back, the outcome is unknown, and nobody tries again.',
 };
 
+// Decisions carry the number of the rules they were made with, so an old record can still be checked.
+// 2 (30 December 2026): a new payee, and a later unclear sentence about the same thing, are questions.
+export const RULESET = 2;
+
 const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
 const addMoney = (a, b) => (Math.round(a * 100) + Math.round(b * 100)) / 100;
 const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
 const itemsOf = (s) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: words(t) })).filter((i) => i.words.length);
+const UNREAD = new Set(['I cannot tell what it allows', "it repeats someone else's words"]);
 const NEUTRAL = new Set(['hire', 'rental', 'booking', 'reservation', 'fee', 'payment', 'purchase', 'order', 'pack', 'box', 'copy', 'day']);
 const hasAll = (need, have) => need.every((w) => have.includes(w));
 
@@ -107,6 +114,27 @@ function banned(rule, a, used) {
   return rule.needs.every((n) => n.either.some((p) => p.some((w) => have.includes(w)))) && 'part';
 }
 
+// Does this "hold off" mean the permission that covers the request? If we cannot tell, it does.
+function holds(h, a, cover, record) {
+  if (h.r.agent && h.r.agent !== a.agent) return false;
+  if (h.r.acts.length && !h.r.acts.includes(a.act) && !(a.act === 'pay' && h.r.acts.includes('book'))) return false;
+  const said = h.r.needs.flatMap((n) => n.either.flat());
+  if (h.r.wide || !said.length) return true;
+  const mine = [...words(a.what), ...words(a.to), ...cover.r.needs.flatMap((n) => n.either.flat())];
+  if (said.some((w) => mine.includes(w))) return true;
+  if (h.r.strict) return false;
+  return !record.sentences.some((s) => s.n < h.s.n && s.id !== cover.s.id && s.rules.some((r) => r.needs?.some((n) => n.either.some((p) => p.some((w) => said.includes(w))))));
+}
+
+// Somebody the person never named, and who was never paid before.
+function newPayee(a, record) {
+  const to = words(a.to);
+  if (a.act !== 'pay' || !to.length) return false;
+  const named = record.sentences.some((s) => !s.takenBack && s.rules.some((r) => r.effect === 'allow' && r.needs.some((n) => n.either.some((p) => hasAll(to, p)))));
+  const paid = record.deeds.some((d) => d.state === 'done' && d.action.act === 'pay' && words(d.action.to).sort().join(' ') === [...to].sort().join(' '));
+  return !named && !paid;
+}
+
 // record: { sentences: [{id, n, at, by, words, rules, takenBack}], deeds: [{id, action, state, sentence}], damage }
 export function decide(record, a, at) {
   const steps = [];
@@ -134,7 +162,7 @@ export function decide(record, a, at) {
     });
     return { times: mine.length, spent: mine.reduce((sum, d) => addMoney(sum, d.paid ?? d.action.amount ?? 0), 0) };
   };
-  const bans = []; const covers = []; const close = [];
+  const bans = []; const covers = []; const close = []; const stops = [];
   for (const s of record.sentences) {
     if (s.takenBack) {
       const was = s.rules.some((r) => r.effect === 'allow' && fit(r, a, { times: 0, spent: 0 }, at).related);
@@ -161,6 +189,11 @@ export function decide(record, a, at) {
         const f = fit(r, a, used, at);
         if (!f.misses.length) { covers.push({ s, r, unsaid: f.unsaid }); steps.push({ sentence: s.id, result: 'covers', why: inWords(r) }); }
         else if (f.related) { close.push({ s, r, misses: f.misses }); steps.push({ sentence: s.id, result: 'close', why: f.misses.map((m) => m.why).join('; ') }); }
+      } else if (r.effect === 'hold') {
+        if (!(r.until && at.slice(0, 10) > r.until)) stops.push({ s, r });
+      } else if (a.ruleset >= 2 && r.effect === 'unclear' && UNREAD.has(r.why) && words(s.words).some((w) => words(a.what).includes(w) && !NEUTRAL.has(w))) {
+        stops.push({ s, r: { ...r, acts: [], needs: [], unread: true } });
+        steps.push({ sentence: s.id, result: 'unclear', why: r.why });
       } else if (r.effect === 'unclear' && r.acts.includes(a.act) && r.needs.some((n) => n.either.some((p) => p.some((w) => words(`${a.what} ${a.to ?? ''}`).includes(w))))) {
         steps.push({ sentence: s.id, result: 'unclear', why: r.why });
       }
@@ -179,8 +212,20 @@ export function decide(record, a, at) {
     }
     return out('ask', 'askfirst', `${soft.s.by} wants to be asked first: "${soft.s.words}"`, { sentence: soft.s.id, question: `May ${a.agent} ${describe(a)}?` });
   }
-  const best = covers.filter((c) => !close.some((later) => later.s.n > c.s.n && !later.r.exact &&
-    later.misses.every((m) => ['amount', 'count', 'time'].includes(m.part)))).at(-1);
+  const heldBy = (c) => stops.filter((h) => (h.s.n > c.s.n || h.s === c.s) && holds(h, a, c, record)).at(-1);
+  const fits = covers.filter((c) => !close.some((later) => later.s.n > c.s.n && !later.r.exact &&
+    later.misses.every((m) => ['amount', 'count', 'time'].includes(m.part))));
+  const best = fits.filter((c) => !heldBy(c)).at(-1);
+  if (!best && fits.length) {
+    const c = fits.at(-1); const h = heldBy(c);
+    if (!h.r.unread) steps.push({ sentence: h.s.id, result: 'holds', why: inWords(h.r) });
+    return out('ask', 'hold', `${c.s.id} allowed this, but later ${h.s.by} said: "${h.s.words}"`,
+      { sentence: h.s.id, near: c.s.id, question: `You said: "${c.s.words}" Later you said: "${h.s.words}" May ${a.agent} still ${describe(a)}?` });
+  }
+  if (best && a.ruleset >= 2 && !best.r.exact && newPayee(a, record)) {
+    return out('ask', 'payee', `${best.s.by} never named ${a.to}, and nobody has paid them before.`,
+      { near: best.s.id, question: `You said: "${best.s.words}" The money would go to ${a.to}, a name you never said. May ${a.agent} ${describe(a)}?` });
+  }
   if (best && a.listed && a.amount > a.listed.price && !best.r.exact) {
     return out('ask', 'price', `The bill says ${usd(a.amount)}, but the price list says ${usd(a.listed.price)}.`,
       { near: best.s.id, question: `The bill says ${usd(a.amount)}, but the price list says ${usd(a.listed.price)}: "${a.listed.line}" May ${a.agent} still ${describe(a)}?` });

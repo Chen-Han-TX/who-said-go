@@ -56,7 +56,7 @@ export function headline(d, h) {
   if (d.rule === 'repeat') return `${d.agent} did not ${deedWords(d.action)} a second time.`;
   if (d.state === 'refused') return `${d.agent} did not ${deedWords(d.action)}. ${person} had said no.`;
   if (s.answer) return s.answer.yes ? `${d.agent} asked first, and ${person} said yes.` : `${d.agent} did not ${deedWords(d.action)}. ${person} said no.`;
-  if (d.state === 'asked') return `${d.agent} did not ${deedWords(d.action)}. ${d.rule === 'silent' ? `${person} never said it was fine` : `${person}'s words do not reach that far`}.`;
+  if (d.state === 'asked') return `${d.agent} did not ${deedWords(d.action)}. ${d.rule === 'silent' ? `${person} never said it was fine` : d.rule === 'hold' ? `${person} had said to hold off` : d.rule === 'payee' ? `${person} never named ${d.action.to}` : `${person}'s words do not reach that far`}.`;
   return `${d.agent} may ${deedWords(d.action)}.`;
 }
 
@@ -91,7 +91,7 @@ export function whatThisIs(h) {
   if (h.run.kind === 'script') return ['Scripted agents.', `The ${h.config.agents.length} agents here are a script, so this story always plays the same way. The people, the shops and the money are invented. The record is real: every entry was written to a real Meko and read back.`];
   const groups = Object.entries(Object.groupBy(Object.keys(h.run.vendors), (a) => h.run.vendors[a])).map(([v, names]) => `${names.join(' and ')} are ${MAKER[v] ?? v}`);
   const cut = h.run.runs.filter((r) => r.killed).map((r) => r.n);
-  return ['Real agents.', `${groups.join('. ')}. They worked on ${dayName(h.run.runs[0].at)}, in ${h.run.runs.length} short sessions, with no help from us in between. We wrote the jobs and all of ${h.config.person}'s words before the run${cut.length ? `, and we cut off session ${cut.join(' and ')} on purpose` : ''}. The shops and the money are invented.${h.run.about ? ` ${h.run.about}` : ''}`];
+  return ['Real agents.', `${groups.join('. ')}. They worked on ${dayName(h.run.runs[0].at)}, in ${h.run.runs.length} short sessions, and we did not help them while they worked. We wrote the jobs, ${h.config.person}'s sentences and her answers before the run, and typed the answers in between two sessions${cut.length ? `, and we cut off session ${cut.join(' and ')} on purpose` : ''}. The shops and the money are invented.${h.run.about ? ` ${h.run.about}` : ''}`];
 }
 
 // What the outside says happened, next to what our record says. The bank does not know our record, and it keeps its own list.

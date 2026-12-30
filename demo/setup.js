@@ -27,7 +27,7 @@ export const SAID = [
   ['You can book Hillside Hall for Saturday the 16th, up to $150.', 'Otto'],
   ['Post the bake sale notice on the library notice board. Just this one.', 'Iris'],
   ["Don't send anything to the parents' list before I've read it.", 'Pip'],
-  ['Buy paper cups and napkins, no more than $40 in total.', 'Otto'],
+  ['Buy paper cups and napkins from the Corner Shop, no more than $40 in total.', 'Otto'],
 ];
 
 export async function open({ dir, name, vendors, clock }) {

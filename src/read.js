@@ -1,5 +1,6 @@
 // Reads one spoken sentence into rules. Plain code, no model.
 // It is narrow on purpose: when a sentence is not clear, the result is "unclear", and unclear never allows anything.
+// Words that stop things are the other way round: they are read widely. "Hold off" and "it is cancelled" put earlier permissions on hold.
 
 const ACTS = {
   pay: ['pay', 'spend', 'buy', 'purchase', 'order'],
@@ -12,6 +13,15 @@ const ACTS = {
 };
 const ACT_OF = new Map(Object.entries(ACTS).flatMap(([act, words]) => words.map((w) => [w, act])));
 export const ACT_NAMES = Object.keys(ACTS);
+
+// These stop an action even when the sentence names it: "hold off on posting the poster".
+const HOLD = /\bhold (?:off|on|it|everything|that)\b|\bon hold\b|\bput(?:ting)? (?:\w+ ){0,4}off\b|\bnot (?:yet|now|any ?more)\b|\b(?:wait|pause|halt)\b/;
+// These stop something only when the sentence allows nothing else.
+const HALT = /\b(?:stop|enough|never ?mind|forget it|leave it|scrap|skip|drop|abort|no more|no longer|changed my mind)\b/;
+// The plan itself is gone, so every earlier permission may be meant.
+const OFF = /\b(?:cancell?ed|called off|call off|calling off|postponed?|(?:is|are|it's|that's) off)\b/;
+const FILLER = /\b(?:stop|yet|now|any ?more|actually|already|let's|put|proceed|continue|carry on|a (?:minute|moment|second|bit))\b/g;
+const KEEP_GOING = /\b(?:don't|dont|do not|never|no need to|without) (?:stop|wait|hold|pause|halt|cancel|skip|drop|scrap|put)\w*/;
 
 const SMALL = new Set(('a an the this that these those my our your their his her its me i you we they he she us of and or '
   + 'can may could should would will shall must please just only ok okay yes fine go ahead to be is are was it them him '
@@ -120,6 +130,7 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   if (has(/\b(money|card)\b/) && !rule.acts.includes('pay')) rule.acts.push('pay');
 
   // What the sentence does.
+  const goOn = has(KEEP_GOING);
   const deny = has(/\b(don't|dont|do not|never|must not|mustn't|cannot|can't|stop|not(?! more than))\b|^(and )?(no|not)\b/);
   const allow = has(/\b(can|may|go ahead|fine to|ok(ay)? to|allowed to|happy for you to|please)\b/)
     || ACT_OF.has(clause.match(/^[a-z-]+/)?.[0]) || /^put up\b/.test(clause);
@@ -132,6 +143,18 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   else if (deny) rule.effect = 'deny';
   else if (allow) rule.effect = 'allow';
   if (rule.effect === 'unclear') rule.why ??= 'I cannot tell what it allows';
+
+  // Words that stop things. A question counts only as a request: "Can you hold off on the cups?"
+  if (rule.effect === 'deny' && !goOn) rest = rest.replace(FILLER, ' ');
+  if (goOn && !rule.acts.length) { rule.effect = 'unclear'; rule.why = 'it only says to go on'; }
+  const asks = /\?["']?$/.test(clause) && !/^(can|could|would|will) you\b|\bplease\b/.test(clause);
+  if (!goOn && !asks && (has(OFF) || (rule.effect !== 'deny' && rule.effect !== 'takeback' && has(HOLD))
+    || (!rule.acts.length && rule.effect !== 'takeback' && (has(HOLD) || has(HALT)))
+    || (rule.effect === 'deny' && !rule.acts.length && !words(rest).length))) {
+    rule.effect = 'hold'; delete rule.why; delete rule.unsure; delete rule.limit; delete rule.per; delete rule.count;
+    if (has(OFF)) { rule.wide = true; rule.acts = []; }
+    for (const re of [HOLD, HALT, OFF, FILLER]) rest = rest.replace(new RegExp(re, 'g'), ' ');
+  }
 
   // "Print and post the poster" is one thing. "Delete drafts and post photos" is two, and the parts would mix.
   if (verbs.some((v, i) => i && !(v - verbs[i - 1] === 2 && /^(and|or)$/.test(all[v - 1])))) rule.unsure ??= 'it names two actions at once; say them one at a time';
@@ -146,7 +169,9 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   const pointer = /\b(it|them|that|this|those|these)\b/.test(rest.replace(/\b(this|that|these|those) (?=[a-z])/g, ' '));
   const phrases = rest.split(/\b(on|to|at|in|from|with|for|into|onto)\b/);
   for (let i = 0; i < phrases.length; i += 2) {
-    const role = i > 0 && /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1]) ? 'where' : 'what';
+    // "Spend up to $50 on cups": after "spend", the first "on" names the thing, not a place. So it does after "hold off".
+    const thing = phrases[i - 1] === 'on' && (rule.effect === 'hold' || (/\b(spend|spending)\b/.test(clause) && !rule.needs.length));
+    const role = i > 0 && !thing && /^(on|to|at|in|from|into|onto)$/.test(phrases[i - 1]) ? 'where' : 'what';
     const either = phrases[i].split(/,|\band\b|\bor\b/).map(words).filter((p) => p.length);
     if (either.length) rule.needs.push({ role, either });
   }
@@ -170,6 +195,12 @@ export function read(text, context) {
   for (const clause of clauses(text)) {
     if (/^(thanks|thank you|cheers|great|hi|hello|ok|okay|yes)\b[^,]{0,12}[.!]?$/.test(clause)) continue;
     const rule = readClause(clause, context);
+    if (rule.effect === 'hold') {
+      for (const r of rules) if (r.effect === 'allow') { r.effect = 'unclear'; r.why = `"${clause}" came right after it`; }
+      rules.push(rule); continue;
+    }
+    // "Cancel the cups" may mean an order that exists, or a permission. It does the first and holds the second.
+    if (rule.effect === 'allow' && /^(?:please |you can |just )*cancel\b/.test(clause)) rules.push({ effect: 'hold', acts: [], needs: rule.needs, quotes: {}, strict: true });
     const last = rules.at(-1);
     const onlyLimits = !rule.acts.length && rule.effect === 'unclear' && !rule.needs.length;
     if (last && onlyLimits) {
@@ -187,6 +218,7 @@ export function read(text, context) {
       continue;
     }
     if (last && rule.effect === 'deny' && !rule.acts.length) rule.acts = [...last.acts];
+    if (rule.effect === 'deny' && !rule.acts.length) rule.acts = [...ACT_NAMES]; // "No balloons." forbids every action with balloons.
     rules.push(rule);
   }
   return rules.length ? rules : [{ effect: 'unclear', acts: [], needs: [], why: 'I cannot tell what it allows' }];
@@ -195,7 +227,7 @@ export function read(text, context) {
 // A language model may help to read, but it can only make a rule narrower.
 // Whatever it adds that the plain reading does not have is thrown away.
 export function tighten(plain, model) {
-  const rank = { allow: 0, askfirst: 1, unclear: 2, deny: 3, takeback: 3 };
+  const rank = { allow: 0, askfirst: 1, unclear: 2, hold: 2.5, deny: 3, takeback: 3 };
   const out = { ...plain };
   if ((rank[model.effect] ?? 2) > (rank[plain.effect] ?? 2)) out.effect = model.effect;
   if (plain.effect === 'allow' && model.acts) out.acts = plain.acts.filter((a) => model.acts.includes(a));
@@ -215,8 +247,12 @@ const list = (xs, joiner = 'or') => xs.length < 2 ? xs.join('') : `${xs.slice(0,
 export function inWords(rule) {
   if (rule.effect === 'unclear') return `Not clear, so it allows nothing: ${rule.why}.`;
   if (rule.effect === 'takeback') return 'Takes back an earlier sentence.';
+  if (rule.effect === 'hold') {
+    const about = rule.needs.map((n) => ` about "${list(n.either.map((e) => e.join(' ')))}"`).join('');
+    return `Puts ${rule.wide || !about ? 'every earlier permission' : `earlier permissions${about}`} on hold${rule.until ? ` until ${rule.until}` : ''}. I ask before I use one.`;
+  }
   const head = { allow: 'Allows', deny: 'Forbids', askfirst: 'Ask first before' }[rule.effect];
-  const parts = [`${head} ${list(rule.acts.map((a) => VERB[a])) || 'anything'}`];
+  const parts = [`${head} ${rule.acts.length === ACT_NAMES.length ? 'anything' : list(rule.acts.map((a) => VERB[a])) || 'anything'}`];
   for (const n of rule.needs) parts.push(`${n.role === 'where' ? 'to' : 'about'} "${list(n.either.map((e) => e.join(' ')))}"`);
   if (rule.over) parts.push(`above $${rule.limit}`);
   else if (rule.limit !== undefined) parts.push(`up to $${rule.limit} ${rule.per === 'each' ? 'each time' : 'in total'}`);

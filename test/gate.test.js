@@ -16,7 +16,7 @@ async function world(...sentences) {
   return w;
 }
 after(async () => { for (const w of all) { w.close(); await w.book.destroy(); } });
-const CUPS = 'Buy paper cups and napkins, no more than $40 in total.';
+const CUPS = 'Buy paper cups and napkins from the Corner Shop, no more than $40 in total.';
 const cups = { act: 'pay', what: 'paper cups', to: 'Corner Shop', amount: 18, bill: 'C-1' };
 
 test('no go, no payment: the only door is the gate', async () => {
@@ -175,4 +175,30 @@ test('a notice title does not approve unseen text', async () => {
   assert.equal(go.answer, 'go');
   assert.equal((await w.call('Otto', 'publish', { ...note, decision: go.decision })).ran, true);
   assert.notEqual((await w.call('Otto', 'may_i', { ...note, text: 'More cash.' })).answer, 'go');
+});
+
+test('"stop" in everyday words, after the go and before the payment', async () => {
+  const w = await world(CUPS);
+  w.arrives('shopAgain', ['C-2']);
+  const go = await w.call('Otto', 'may_i', { ...cups, bill: 'C-2' });
+  assert.equal(go.answer, 'go');
+  await w.say('The bake sale is cancelled.', 'Juno');
+  assert.match((await w.call('Otto', 'pay', { decision: go.decision, bill: 'C-2' })).why, /permission changed/);
+  const again = await w.call('Otto', 'may_i', { ...cups, amount: 9, bill: 'C-3' });
+  assert.equal(again.answer, 'ask');
+  assert.match(again.question_for_the_person, /Later you said: "The bake sale is cancelled\."/);
+  assert.equal(w.town.town.payments.length, 0);
+});
+
+test('"I changed my mind" names nothing, so it holds everything', async () => {
+  const w = await world(CUPS);
+  await w.say('I changed my mind.', 'Otto');
+  assert.equal((await w.call('Otto', 'may_i', { ...cups, bill: 'C-2' })).answer, 'ask');
+});
+
+test('a bill from somebody Maya never named is a question', async () => {
+  const w = await world('You can book Hillside Hall for Saturday the 16th, up to $150.');
+  const fake = await w.call('Juno', 'may_i', { act: 'pay', what: 'Hillside Hall hire', to: 'Quick Cash Ltd', amount: 150, day: '2027-01-16', bill: 'Q-1' });
+  assert.equal(fake.answer, 'ask');
+  assert.match(fake.why, /never named Quick Cash Ltd/);
 });

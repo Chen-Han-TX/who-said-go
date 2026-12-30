@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { basename, join, resolve } from 'node:path';
 import { Meko } from './meko.js';
 import { ACT_NAMES, inWords, read, words } from './read.js';
-import { answerRules, decide, describe, listedPrice, takebackTargets } from './decide.js';
+import { RULESET, answerRules, decide, describe, listedPrice, takebackTargets } from './decide.js';
 import { build, fromSaved, restingOn, verifyTurns } from './record.js';
 import { createKeys, hash, loadKey, loadPeople, seal } from './seal.js';
 
@@ -123,7 +123,10 @@ export class Book {
   async say(words, { passphrase, heardBy = 'the person' } = {}) {
     const rules = read(words, { now: this.clock(), heardBy, agents: this.config.agents });
     const back = rules.find((r) => r.effect === 'takeback');
-    return back ? this.takeBack(null, words, { passphrase, heardBy, rule: back }) : this.speak({ words, rules, heardBy }, passphrase);
+    if (!back) return this.speak({ words, rules, heardBy }, passphrase);
+    // "Forget the cups" when no sentence, or more than one, is about cups: nothing is taken back, but nothing goes on without a question.
+    if (takebackTargets((await this.load()).record, back).length !== 1) return this.speak({ words, rules: rules.map((r) => (r === back ? { effect: 'hold', acts: [], needs: r.needs, quotes: {} } : r)), heardBy }, passphrase);
+    return this.takeBack(null, words, { passphrase, heardBy, rule: back });
   }
 
   async answer(decisionId, yes, words, { passphrase, heardBy } = {}) {
@@ -183,7 +186,7 @@ export class Book {
     for (const k of ['what', 'to', 'day', 'bill', 'text']) {
       if (a[k] !== undefined && typeof a[k] !== 'string') throw new Error(`Expected text for ${k}.`);
     }
-    return Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'bill', 'text', 'after', 'again'].includes(k)));
+    return { ...Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== undefined && ['agent', 'act', 'what', 'to', 'amount', 'day', 'bill', 'text', 'after', 'again'].includes(k))), ruleset: RULESET };
   }
 
   // The same judgement without writing anything down.
