@@ -18,6 +18,7 @@ const times = Object.fromEntries(lines.map((r) => [r[0], real[r[0]] ?? guess(r)]
 const TYPE = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.json': 'application/json' };
 const srv = http.createServer((q, r) => {
   const u = q.url.split('?')[0]; if (u === '/film/times') return r.end(JSON.stringify(times));
+  if (u === '/film/check') return r.end(fs.readFileSync(path.join(root, 'docs/cloud-check.txt')));
   const f = path.join(root, path.normalize(u)); if (!/^\/(film|demo)\//.test(u) || !fs.existsSync(f)) return r.writeHead(404).end();
   r.writeHead(200, { 'content-type': TYPE[path.extname(f)] ?? 'application/octet-stream' }); r.end(fs.readFileSync(f));
 }).listen(0, '127.0.0.1'); await new Promise((r) => srv.once('listening', r));

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>What Meko Cloud gave back</title><style>
+:root{--ink:#16201c;--soft:#5b6762;--line:#cfd6d2;--voice:#1a3fb0;--go:#176b43}
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:var(--ink);font:17px/1.42 "Avenir Next",Avenir,"Segoe UI",sans-serif;padding:26px 28px 900px}
+h1{font-size:25px;line-height:1.2;margin:0 0 3px}.from{color:var(--soft);font-size:14.5px;margin:0 0 14px}
+dl{margin:0;background:#fff;border:1px solid var(--line);border-radius:8px}dl>div{display:grid;grid-template-columns:138px 1fr;gap:12px;padding:9px 16px;border-top:1px solid var(--line)}dl>div:first-child{border:0}
+dt{font:600 14.5px/1.65 ui-monospace,Menlo,monospace;color:var(--go)}dd{margin:0;white-space:pre-line}#output dd{font-weight:650}
+table{border-collapse:collapse;width:100%}td{padding:0 0 1px;font:14.5px/1.6 ui-monospace,Menlo,monospace}td+td{text-align:right;color:var(--soft)}
+#term{margin-top:700px;background:var(--ink);color:#e9efec;border-radius:10px;padding:20px 22px;font:15px/1.5 ui-monospace,Menlo,monospace}#term p{margin:0 0 7px;padding-left:44px;text-indent:-44px}#term .ok{color:#7fd8a6}#term .cmd{color:#fff;font-weight:700;padding:0;text-indent:0;margin-bottom:14px}
+</style></head><body class="trail"><h1></h1><p class="from"></p><dl></dl><div id="term"></div>
+<script type="module">
+// Both parts are what came back from Meko Cloud on 30 December 2026: film/trace.json and docs/cloud-check.txt.
+const { turn: t } = await (await fetch('/film/trace.json')).json(), esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+document.querySelector('h1').textContent = `Meko Cloud: “${t.title}”`; document.querySelector('.from').textContent = 'One turn of the conversation, as the REST API returned it. Some fields left out.';
+const row = (k, v) => `<div id="${k}"><dt>${k}</dt><dd>${v}</dd></div>`;
+document.querySelector('dl').innerHTML = ['input', 'output', 'reasoning'].map((k) => row(k, esc(t[k]))).join('') + row('plan', esc(t.plan[0]))
+  + row('processing_steps', `<table>${t.processing_steps.map((s) => `<tr><td>${s.name}</td><td>${s.detail ?? s.status}</td></tr>`).join('')}</table>`);
+const text = (await (await fetch('/film/check')).text()).split('$ ').find((x) => x.includes('.real-cloud')).split('\n');
+document.querySelector('#term').innerHTML = `<p class="cmd">$ ${esc(text[0].split('   ')[0])}</p>` + text.slice(1).filter((l) => l.trim()).map((l) => `<p>${esc(l).replace(/^ok   /, '<span class="ok">ok</span>&nbsp;&nbsp;&nbsp;')}</p>`).join('');
+document.body.dataset.ready = 1;
+</script></body></html>

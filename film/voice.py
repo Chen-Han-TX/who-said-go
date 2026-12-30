@@ -8,7 +8,7 @@ here = pathlib.Path(__file__).parent; out, only = here / "voice", sys.argv[1:]; 
 m = load_model("mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16"); w = WhisperModel("small.en", compute_type="int8")
 HOW = "Calm, clear and plain, like showing a colleague something that matters. Clear words, unhurried, no selling."
 tj = out / "times.json"; times = json.loads(tj.read_text()) if tj.exists() else {}
-NUM = {"150": "onehundredandfifty", "120": "onehundredandtwenty", "152": "onehundredandfiftytwo", "2": "two", "4": "four", "1": "one", "16": "sixteen", "mekko": "meko", "mecco": "meko", "mika": "meko", "miko": "meko", "mecho": "meko", "mako": "meko", "meco": "meko", "maco": "meko"}
+NUM = {"950": "ninehundredandfifty", "150": "onehundredandfifty", "120": "onehundredandtwenty", "152": "onehundredandfiftytwo", "2": "two", "4": "four", "1": "one", "16": "sixteen", "mekko": "meko", "mecco": "meko", "mika": "meko", "miko": "meko", "mecho": "meko", "mako": "meko", "meco": "meko", "maco": "meko"}
 def norm(s): return "".join(NUM.get(x, x) for x in re.findall(r"[a-z0-9]+", re.sub(r"\$(\d+)", r"\1 dollars", s.lower()).replace("'", "")))
 def close(a, b):  # letters that differ
     d = list(range(len(b) + 1))

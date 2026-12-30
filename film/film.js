@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { x = clamp(x); return x * x * x * (x * (6 * x - 15) + 10); };
 const mix = (a, b, k) => a + (b - a) * k;
-const VIEW = { w: 1920, h: 930 }, PAGE = { real: 1180, slim: 760, log: 560, script: 760 }; // the same pages in narrower windows, so the small print gets big
+const VIEW = { w: 1920, h: 930 }, PAGE = { real: 1180, slim: 760, log: 560, script: 760, cloud: 760 }; // the same pages in narrower windows, so the small print gets big
 
 // Time inside the pages is film time, so the green boxes fill at the same speed in every render.
 let now = -99; const timers = [];
@@ -44,6 +44,7 @@ function box(name, sel) { // in page pixels
 const { shots, cues, clicks, total } = plan(await (await fetch('/film/times')).json(), await (await fetch('/film/lines.json')).json());
 await Promise.all(Object.values(frames).map(loaded));
 for (const f of Object.values(frames)) { const w = f.contentWindow; w.setTimeout = (fn, ms) => timers.push({ fn, at: now + ms / 1000 }); w.scrollTo = () => {}; }
+for (let i = 0; i < 100 && !doc('cloud').body.dataset.ready; i++) await settle(30);
 await document.fonts.ready;
 const draw = cards({ $, clamp, ease, mix });
 
@@ -72,7 +73,7 @@ window.tick = async (t) => {
   await run(t);
   const shot = shots.findLast((s) => t >= s.start) ?? shots[0];
   const card = shot.card?.find((c) => t >= c.from && t < c.to);
-  for (const id of ['lost', 'share', 'last']) $(id).style.display = card?.id === id ? 'block' : 'none';
+  for (const id of ['bill', 'lost', 'name', 'share', 'last']) $(id).style.display = card?.id === id ? 'block' : 'none';
   if (card) draw[card.id](t - card.from, card, t);
   $('label').style.display = shot.label ? 'grid' : 'none'; $('band').style.paddingLeft = shot.label ? '340px' : ''; $('band').style.paddingRight = shot.label ? '40px' : '';
   const who = !card && shot.tags?.find((x) => t >= x.from && t < x.to); $('tag').style.display = who ? 'block' : 'none'; if (who) $('tag').textContent = who.text;

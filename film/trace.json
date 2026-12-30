@@ -1,0 +1,56 @@
+{
+ "from": "GET /datapacks/{id}/conversations/{id} on Meko Cloud, 30 December 2026. Decision D1. Some fields left out (ids, copies of the search hits).",
+ "turn": {
+  "title": "What Otto asked and did",
+  "started_at": "2026-12-30T09:30:05.089Z",
+  "input": "May I pay for Hillside Hall hire (Hillside Hall) for $150, day 2027-01-16, bill A-1?",
+  "output": "ASK. The bill says $150, but the price list says $120.",
+  "reasoning": "Rule: price.\nS1 covers: Allows booking, about \"hillside hall\", up to $150 in total, for 2027-01-16.\nNot counted, Maya: \"You can book Hillside Hall for Saturday the 16th, up to $150.\"",
+  "plan": [
+   "ask Maya: The bill says $150, but the price list says $120: \"Hall hire, one day: $120\" May Otto still pay for Hillside Hall hire (Hillside Hall) for $150, day 2027-01-16, bill A-1?"
+  ],
+  "llm_calls": 0,
+  "processing_steps": [
+   {
+    "name": "knowledgebase_search",
+    "detail": "1 hit",
+    "duration_ms": 263,
+    "status": "ok"
+   },
+   {
+    "name": "memory_add",
+    "duration_ms": 264,
+    "status": "ok"
+   },
+   {
+    "name": "knowledgebase_search",
+    "detail": "1 hit",
+    "duration_ms": 1,
+    "status": "ok"
+   },
+   {
+    "name": "conversation_search",
+    "detail": "1 hit",
+    "duration_ms": 0,
+    "status": "ok"
+   },
+   {
+    "name": "memory_search",
+    "detail": "7 hits",
+    "duration_ms": 0,
+    "status": "ok"
+   },
+   {
+    "name": "knowledgebase_search",
+    "detail": "1 hit",
+    "duration_ms": 248,
+    "status": "ok"
+   },
+   {
+    "name": "conversation_add_message",
+    "duration_ms": 166,
+    "status": "ok"
+   }
+  ]
+ }
+}

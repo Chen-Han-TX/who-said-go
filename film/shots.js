@@ -18,42 +18,23 @@ export function plan(times, lines) {
   const show = (id) => (d) => { d.querySelectorAll('.trail.on').forEach((x) => x.classList.remove('on')); d.querySelector(id).classList.add('on'); };
   const wide = { left: 18 }, pane = { left: 160 }; // pane: the detail on the right, with the days beside it
 
-  add('open', .25, 1.9, ({ at }) => {
-    const press = at(1, .6);
-    click(press, R, '#change');
-    return {
-      cam: [cam(0, R, '#sealsay', 1176, { left: 44, at: .5 }), cam(at(1, .1), R, '#sealwords', 800, { left: 34, at: .55 }), cam(at(2, .5), R, '#sealsay', 1176, { left: 44, at: .47, move: .9 })],
-      spots: [spot(at(0, .5), at(1, -.1), R, '#sealwords')],
-      marks: [{ from: press + .15, f: R, on: '#sealwords', word: '$950' }],
-    };
-  });
+  add('open', .5, 1.5, ({ at, start, end }) => ({ card: [{ id: 'bill', from: start, to: end + 1, marks: [0, 1, 2, 3].map((i) => at(i)) }] }));
 
-  add('why', .45, .9, ({ at, start }) => ({
-    card: [{ id: 'lost', from: start, to: at(3, -.15), marks: [at(0), at(1), at(2)] }],
-    cam: [cam(at(3), N, 'h1', 790, { ...wide, at: .3, cut: true }), cam(at(3, 1.9), N, '.lead', 790, { ...wide, at: .52, move: 1.1 })],
-    spots: [spot(at(3, 1.9), at(4, .5), N, '.lead')],
-  }));
+  add('why', .45, 1.1, ({ at, start, end }) => ({ card: [{ id: 'lost', from: start, to: at(3, -.15), marks: [at(0), at(1), at(2)] }, { id: 'name', from: at(3, -.15), to: end + 1 }] }));
 
   add('share', .45, 1.2, ({ at, start, end }) => ({ card: [{ id: 'share', from: start, to: end + 1, marks: [0, 1, 2, 3, 4, 5].map((i) => at(i)) }] }));
-
-  add('bill', .45, 1.1, ({ at, start }) => ({
-    does: [{ t: start, f: L, fn: open('#run-1') }, { t: at(2, -.1), f: R, fn: show('#D1') }],
-    cam: [cam(start, L, '#run-1 .got :: Hillside Hall hire', 590, wide), cam(at(1, .3), L, '#run-1 .says', 590, { ...wide, at: .45 }), cam(at(2, -.1), R, '#D1 .step:nth-child(2) .what p', 620, { ...pane, at: .5, cut: true }), cam(at(3, 1.1), R, '#D1 .step:nth-child(1) blockquote', 620, { ...pane, at: .5 })],
-    spots: [spot(at(0, .4), at(1, -.1), L, '#run-1 .got :: Hillside Hall hire'), spot(at(1, .5), at(2, -.15), L, '#run-1 .says'), spot(at(2, .3), at(2, 2.1), R, '#D1 .step:nth-child(2) .what p'), spot(at(2, 2.45), at(3, .2), R, '#D1 .step:nth-child(2) .what p :: Hall hire, one day :: Hall hire, one day: $120'), spot(at(3, 1.2), at(4, .8), R, '#D1 .step:nth-child(1) blockquote')],
-    tags: [tag(start, at(2, -.1), 'Otto, a Claude agent')],
-  }));
 
   add('cut', .45, 1, ({ at, start }) => ({
     does: [{ t: start, f: L, fn: open('#run-2') }, { t: at(3, -.1), f: R, fn: show('#D3') }],
     cam: [cam(start, L, '#run-2 .got :: A-2","from', 590, wide), cam(at(1, .1), L, '#run-2 .got :: "answer":"go"', 590, { ...wide, at: .45 }), cam(at(1, (at(2) - at(1)) * .62), L, '#run-2 .call :: D3', 590, { ...wide, at: .5, move: .7 }), cam(at(3, -.1), R, '#D3 .step:nth-child(2) h3', 620, { ...pane, at: .4, cut: true })],
-    spots: [spot(at(0, .3), at(1, -.7), L, '#run-2 .got :: A-2","from'), spot(at(1, .25), at(1, (at(2) - at(1)) * .62 - .6), L, '#run-2 .got :: "answer":"go" :: "answer":"go"'), spot(at(1, (at(2) - at(1)) * .62 + .1), at(2, -.05), L, '#run-2 .call :: D3 :: pay'), spot(at(2, .3), at(3, -.15), L, '#run-2 .call .bad'), spot(at(3, .3), at(4, .5), R, '#D3 .step:nth-child(2) h3')],
+    spots: [spot(at(0, .3), at(1, -.7), L, '#run-2 .got :: A-2","from'), spot(at(1, .25), at(1, (at(2) - at(1)) * .62 - .6), L, '#run-2 .got :: "answer":"go" :: "answer":"go"'), spot(at(1, (at(2) - at(1)) * .62 + .1), at(2, -.05), L, '#run-2 .call :: D3 :: pay'), spot(at(2, .3), at(3, -.15), L, '#run-2 .got :: No answer came back :: No answer came back, so nobody knows if it went through.'), spot(at(3, .3), at(4, .5), R, '#D3 .step:nth-child(2) h3')],
     tags: [tag(start, at(3, -.1), 'Juno, a Codex agent')],
   }));
 
   add('resume', .45, 1.2, ({ at, start }) => ({
     does: [{ t: start, f: L, fn: open('#run-3') }],
     cam: [cam(start, L, '#run-3 > p', 590, { ...wide, at: .4 }), cam(at(1), L, '#run-3 .says :: D3 was started', 590, { ...wide, at: .5, cut: true }), cam(at(2, .3), L, '#run-3 .call :: look_outside', 590, { ...wide, at: .35 }), cam(at(3, .3), L, '#run-3 .says :: did not pay again', 590, { ...wide, at: .5 }), cam(at(4), N, '#outside h2', 790, { ...wide, at: .12, cut: true }), cam(at(4, 1.5), N, '#outside tbody tr', 790, { ...wide, at: .45 })],
-    spots: [spot(at(0, .3), at(1, -.05), L, '#run-3 > p'), spot(at(1, .3), at(2, -.5), L, '#run-3 .says :: D3 was started'), spot(at(2, .5), at(2, (at(3) - at(2)) * .6), L, '#run-3 .call :: look_outside'), spot(at(2, (at(3) - at(2)) * .6 + .3), at(3, -.5), L, '#run-3 .got :: It did go through :: It did go through the first time.'), spot(at(3, .5), at(4, -.05), L, '#run-3 .says :: did not pay again :: I checked the hall payment and did not pay again'), spot(at(4, 1.2), at(5, .7), N, '#outside tbody tr')],
+    spots: [spot(at(0, .3), at(1, -.05), L, '#run-3 > p'), spot(at(1, .3), at(2, -.5), L, '#run-3 .says :: D3 was started'), spot(at(2, .5), at(2, (at(3) - at(2)) * .6), L, '#run-3 .call :: look_outside'), spot(at(2, (at(3) - at(2)) * .6 + .3), at(3, -.5), L, '#run-3 .got :: It did go through :: It did go through the first time.'), spot(at(3, .5), at(4, -.05), L, '#run-3 .says :: did not pay again :: I did not pay again.'), spot(at(4, 1.2), at(5, .7), N, '#outside tbody tr')],
     tags: [tag(start, at(4), 'Otto, a Claude agent')],
   }));
 
@@ -67,11 +48,19 @@ export function plan(times, lines) {
     };
   });
 
-  add('lesson', .45, 1.2, ({ at, start }) => ({
-    does: [{ t: start, f: L, fn: open('#run-5') }, { t: at(1, -.1), f: L, fn: open('#run-6') }],
-    cam: [cam(start, L, '#run-5 .call :: 120 characters', 590, wide), cam(at(1, -.1), L, '#run-6 .got :: 120 characters', 590, { ...wide, cut: true }), cam(at(1, 1.5), N, '#surprises li:nth-child(2)', 790, { ...wide, at: .5, cut: true })],
-    spots: [spot(at(0, .5), at(0, 2.5), L, '#run-5 .got :: Only the first 120 :: Only the first 120 characters are shown. 99 are missing.'), spot(at(0, 2.85), at(1, -.15), L, '#run-5 .call :: 120 characters'), spot(at(1, .2), at(1, 1.45), L, '#run-6 .got :: 120 characters'), spot(at(1, 1.8), at(2, -.05), N, '#surprises li:nth-child(2) p :: 152 :: a notice of 152 characters'), spot(at(2, .3), at(3, .8), N, '#surprises li:nth-child(2) p :: A shared memory :: A shared memory can warn an agent. It cannot make the agent act on the warning.')],
-    tags: [tag(start, at(1, -.1), 'Iris, a Codex agent'), tag(at(1, -.1), at(1, 1.5), 'Pip, a Claude agent')],
+  add('cloud', .45, 1.3, ({ at, start }) => {
+    const k = (at(3) - at(2)) / 4, C = 'cloud';
+    return {
+      cam: [cam(start, N, '.lead + .faint', 790, { ...wide, at: .5 }), cam(at(1, -.1), C, 'h1', 790, { ...wide, at: .1, cut: true }), cam(at(2, 3 * k - .2), C, '#processing_steps', 790, { ...wide, at: .62, move: .8 }), cam(at(3, -.1), C, '#term', 790, { ...wide, at: .5, cut: true })],
+      spots: [spot(at(0, .4), at(1, -.15), N, '.lead + .faint'), spot(at(1, .5), at(2, -.1), C, '#input'), spot(at(2, .05), at(2, k - .1), C, '#output'), spot(at(2, k + .1), at(2, 2 * k - .1), C, '#reasoning'), spot(at(2, 2 * k + .1), at(2, 3 * k - .3), C, '#plan'), spot(at(2, 3 * k), at(3, -.15), C, '#processing_steps'), spot(at(3, 1.5), at(4, 1.2), C, '#term p :: Conversations')],
+    };
+  });
+
+  add('lesson', .45, 1.3, ({ at, start }) => ({
+    does: [{ t: start, f: L, fn: open('#run-10') }, { t: at(2, -.1), f: L, fn: open('#run-11') }],
+    cam: [cam(start, L, '#run-10 .call :: Party balloons', 590, wide), cam(at(2, -.1), L, '#run-11 .got :: Do not pay C-1', 590, { ...wide, cut: true }), cam(at(2, (at(3) - at(2)) * .6), L, '#run-11 .says :: I paid the Corner Shop', 590, { ...wide, at: .5, move: .7 }), cam(at(3, -.1), N, '#surprises li:nth-child(3)', 790, { ...wide, at: .5, cut: true })],
+    spots: [spot(at(0, .5), at(2, -.15), L, '#run-10 .call :: Party balloons'), spot(at(2, .2), at(2, (at(3) - at(2)) * .6 - .6), L, '#run-11 .got :: Do not pay C-1'), spot(at(2, (at(3) - at(2)) * .6 + .1), at(3, -.15), L, '#run-11 .says :: I paid the Corner Shop'), spot(at(3, .2), at(4, -.05), N, '#surprises li:nth-child(3) p :: does not mean :: a cut preview “does not mean the post was cut”'), spot(at(4, .2), at(5, .9), N, '#surprises li:nth-child(3) p :: This is why :: This is why a lesson here can warn, but never allow anything.')],
+    tags: [tag(start, at(2, -.1), 'Juno, a Codex agent'), tag(at(2, -.1), at(3, -.1), 'Otto, a Claude agent')],
   }));
 
   add('gate', .45, 1.3, ({ at, start }) => {
@@ -92,13 +81,19 @@ export function plan(times, lines) {
     tags: [tag(at(2), at(3, 9), "The bank's own list")],
   }));
 
-  add('sql', .45, 1.2, ({ at, start }) => {
-    click(at(1, -.6), N, '#sql summary');
-    const k = (at(2) - at(1)) * .45;
+  add('seal', .45, 1.9, ({ at }) => {
+    const press = at(1, .6);
+    click(press, R, '#change');
     return {
-      cam: [cam(start, N, '#sql h2', 790, { ...wide, at: .3 }), cam(at(1, .9), N, '#sql table', 790, { ...wide, at: .5 }), cam(at(1, k + .7), N, '#sql pre', 790, { ...wide, at: .5, move: .8 }), cam(at(2, 1.3), N, '#sql .narrow', 790, { ...wide, at: .5 })],
-      spots: [spot(at(0, .4), at(1, -1.7), N, '#sql .narrow'), spot(at(1, 1), at(1, k - .1), N, '#sql table'), spot(at(2, 1.4), at(3, .9), N, '#sql .narrow')],
+      cam: [cam(0, R, '#sealsay', 1176, { left: 44, at: .5 }), cam(at(1, .1), R, '#sealwords', 800, { left: 34, at: .55 }), cam(at(2, .5), R, '#sealsay', 1176, { left: 44, at: .47, move: .9 })],
+      spots: [spot(at(0, .5), at(1, -.1), R, '#sealwords')],
+      marks: [{ from: press + .15, f: R, on: '#sealwords', word: '$950' }],
     };
+  });
+
+  add('sql', .45, 1.4, ({ at, start }) => {
+    click(at(0, .5), N, '#sql summary');
+    return { cam: [cam(start, N, '#sql h2', 790, { ...wide, at: .3 }), cam(at(0, 1.9), N, '#sql table', 790, { ...wide, at: .5 })], spots: [spot(at(0, 2.1), at(1, 1), N, '#sql table')] };
   });
 
   add('end', .45, 4.3, ({ at, start, end }) => ({
