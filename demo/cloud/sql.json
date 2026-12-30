@@ -1,0 +1,125 @@
+{
+ "engine": "PGlite 0.6.4, which is PostgreSQL 19.0 compiled to WebAssembly",
+ "at": "2026-12-30",
+ "last": "daebcd3a7ca5c535cf022ba66145ea9ab579588ca9201ea0ad58c40b7970e1bc",
+ "answers": [
+  {
+   "id": "allowed",
+   "ask": "What was done because of each sentence, and what did it cost?",
+   "sql": "select s.id as sentence, s.words,\n       string_agg(d.id || ' ' || d.agent, ', ' order by d.n) as actions,\n       sum(r.paid) as spent\nfrom whosaidgo.sentences s\njoin whosaidgo.decisions d on d.record = s.record and d.sentence_id = s.id and d.verdict = 'go'\njoin whosaidgo.receipts r on r.record = d.record and r.decision_id = d.id\nwhere s.record = $1\ngroup by s.id, s.n, s.words\norder by s.n",
+   "params": [
+    "who-said-go-bake-sale"
+   ],
+   "columns": [
+    "sentence",
+    "words",
+    "actions",
+    "spent"
+   ],
+   "rows": [
+    [
+     "S1",
+     "You can book Hillside Hall for Saturday the 16th, up to $150.",
+     "D3 Juno",
+     "120"
+    ],
+    [
+     "S4",
+     "Buy paper cups and napkins, no more than $40 in total.",
+     "D13 Otto",
+     "18"
+    ],
+    [
+     "S7",
+     "Yes.",
+     "D6 Iris",
+     null
+    ],
+    [
+     "S8",
+     "Yes, put it there too.",
+     "D8 Pip",
+     null
+    ],
+    [
+     "S9",
+     "I've read it. Send it.",
+     "D10 Iris",
+     null
+    ]
+   ],
+   "none": "No sentence has led to a finished action."
+  },
+  {
+   "id": "no-receipt",
+   "ask": "Which actions got a go, but have no receipt?",
+   "sql": "select d.id as action, d.agent, d.act || ' ' || d.what as wanted,\n       case d.state\n         when 'go' then 'allowed, not used yet'\n         when 'started' then 'started, outcome unknown'\n         when 'stopped' then 'the words were taken back'\n         when 'failed' then 'closed without a receipt'\n         else 'done, but no receipt was kept'\n       end as why\nfrom whosaidgo.decisions d\nleft join whosaidgo.receipts r on r.record = d.record and r.decision_id = d.id\nwhere d.record = $1 and d.verdict = 'go' and r.decision_id is null\norder by d.n",
+   "params": [
+    "who-said-go-bake-sale"
+   ],
+   "columns": [
+    "action",
+    "agent",
+    "wanted",
+    "why"
+   ],
+   "rows": [
+    [
+     "D11",
+     "Juno",
+     "pay paper cups",
+     "closed without a receipt"
+    ],
+    [
+     "D14",
+     "Juno",
+     "pay napkins",
+     "the words were taken back"
+    ]
+   ],
+   "none": "None. Every go in this record has a receipt."
+  },
+  {
+   "id": "take-back",
+   "ask": "If Maya takes back S1, what does it touch?",
+   "sql": "with recursive touched as (\n  select id from whosaidgo.decisions\n  where record = $1 and sentence_id = $2 and state in ('go', 'started', 'done')\n  union\n  select d.id from touched t\n  join whosaidgo.rests_on r on r.record = $1 and r.on_id = t.id\n  join whosaidgo.decisions d on d.record = $1 and d.id = r.decision_id\n  where d.state in ('go', 'started', 'done')\n)\nselect d.id as action, d.agent, d.act || ' ' || d.what as what,\n       case when d.sentence_id <> $2 then 'rests on those, look again'\n            when d.state = 'done' then 'already done'\n            when d.state = 'started' then 'started, look outside'\n            else 'would stop' end as then\nfrom touched t\njoin whosaidgo.decisions d on d.record = $1 and d.id = t.id\norder by d.n",
+   "params": [
+    "who-said-go-bake-sale",
+    "S1"
+   ],
+   "columns": [
+    "action",
+    "agent",
+    "what",
+    "then"
+   ],
+   "rows": [
+    [
+     "D3",
+     "Juno",
+     "pay Hillside Hall hire",
+     "already done"
+    ],
+    [
+     "D6",
+     "Iris",
+     "publish bake sale notice",
+     "rests on those, look again"
+    ],
+    [
+     "D8",
+     "Pip",
+     "publish bake sale notice",
+     "rests on those, look again"
+    ],
+    [
+     "D10",
+     "Iris",
+     "send message about the bake sale",
+     "rests on those, look again"
+    ]
+   ],
+   "none": "Nothing. No open or finished action uses these words."
+  }
+ ]
+}

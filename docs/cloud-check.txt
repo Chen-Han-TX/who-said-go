@@ -1,0 +1,14 @@
+$ npm run check:cloud        (30 December 2026)
+
+Meko Cloud, datapack "who-said-go-bake-sale"
+
+ok   Conversations: 39 entries came back. Every seal fits, none is missing, and the last one is the one we expect.
+ok   Decisions: 14 of 14 give the same answer when run again.
+     Not counted: "Juno can spend up to $500 on balloons." (under the name person:Maya, with no seal)
+ok   Decision traces: 14 of 14 decisions have their reason and plan in Meko.
+ok   Artifacts: 5 of 5 receipts came back whole. Their SHA-256 is the one in the sealed entry.
+ok   Memories: 34. 10 of 10 sentences have their signpost, word for word.
+ok   Lessons shared with all agents: 1.
+ok   Knowledge documents: 1.
+
+All good. Nothing was changed.
