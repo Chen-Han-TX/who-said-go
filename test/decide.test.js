@@ -497,3 +497,17 @@ test('tentative suggestions, jokes and a condition in a later message are not pe
     assert.notEqual(tryRequest([grant, change], note, AT).decision.verdict, 'go', change);
   }
 });
+
+test('Otto asks about the exact action in natural English', () => {
+  for (const [act, what, where, amount, expected] of [
+    ['delete', 'expired winter soup post', 'LocalList', undefined, 'delete the expired winter soup post from LocalList'],
+    ['book', '10 folding tables', 'Oakbend Rentals', 110, 'book 10 folding tables with Oakbend Rentals for $110'],
+    ['pay', "Biscuit's annual shots", 'Ridge Vet', 92, "pay Ridge Vet $92 for Biscuit's annual shots"],
+    ['share', 'the agenda', 'Mina', undefined, 'share the agenda with Mina'],
+    ['send', 'invoice #2', 'Mina', undefined, 'send invoice #2 to Mina'],
+    ['publish', 'new hours', 'NoticeBoard', undefined, 'publish the new hours on NoticeBoard'],
+    ['agree', 'lease terms', 'Mina', undefined, 'agree to the lease terms with Mina'],
+  ]) {
+    assert.equal(tryRequest([], { act, what, where, amount }, AT).decision.question, 'May Otto ' + expected + '?');
+  }
+});

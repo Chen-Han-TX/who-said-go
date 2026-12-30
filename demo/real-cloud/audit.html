@@ -790,7 +790,6 @@ const RULES = {
 // 4: keep references to previous instructions even when no object survived parsing.
 const RULESET = 4;
 
-const VERB = { pay: 'spend', book: 'book', publish: 'publish', send: 'send', agree: 'agree', delete: 'delete', share: 'share' };
 const addMoney = (a, b) => (Math.round(a * 100) + Math.round(b * 100)) / 100;
 const usd = (n) => `$${Number(n).toFixed(2).replace(/\.00$/, '')}`;
 const itemsOf = (s, tokenize = words) => String(s ?? '').split(/,|\+|&|\band\b|\bwith\b|\bincluding\b|\bplus\b/i).map((t) => ({ text: t.trim(), words: tokenize(t) })).filter((i) => i.words.length);
@@ -801,10 +800,26 @@ const hasAll = (need, have) => need.every((w) => have.includes(w));
 const exactKey = (a) => JSON.stringify([a.act, a.what, a.to, a.amount, a.day, a.bill, a.text]);
 const keyOf = (a) => [a.act, words(a.what).sort().join(' '), words(a.to).sort().join(' '), a.amount ?? 0, a.day ?? '', ...(a.bill ? [a.bill] : []), ...(a.text ? [a.text] : [])].join('|');
 
+function definite(what) {
+  return /^(?:the|a|an|any|all|some|my|our|his|her|your|their|this|these|one|two|three|four|five|six|seven|eight|nine|ten|\d+(?!-)|invoice #\d+|bill #\d+)\b|^\S+['’]s\b/i.test(what)
+    ? what : 'the ' + what;
+}
+
 function describe(a) {
-  const to = a.to ? (a.act === 'pay' || a.act === 'agree' ? ` (${a.to})` : a.act === 'publish' ? ` on ${a.to}` : ` to ${a.to}`) : '';
-  const verb = { pay: 'pay for', agree: 'agree to', share: 'give access to' }[a.act] ?? VERB[a.act];
-  return `${verb} ${a.what}${to}${a.amount ? ` for ${usd(a.amount)}` : ''}${a.day ? `, day ${a.day}` : ''}${a.bill ? `, bill ${a.bill}` : ''}${a.text ? `, text ${JSON.stringify(a.text)}` : ''}`;
+  const what = definite(a.what);
+  const price = a.amount ? ' for ' + usd(a.amount) : '';
+  const where = (prep) => a.to ? ' ' + prep + ' ' + a.to : '';
+  const action = {
+    pay: 'pay' + (a.to ? ' ' + a.to : '') + (a.amount ? ' ' + usd(a.amount) : '') + ' for ' + what,
+    book: 'book ' + what + where('with') + price,
+    publish: 'publish ' + what + where('on') + price,
+    send: 'send ' + what + where('to') + price,
+    agree: 'agree to ' + what + where('with') + price,
+    delete: 'delete ' + what + where('from') + price,
+    share: 'share ' + what + where('with') + price,
+  }[a.act];
+  return action + (a.day ? ' on ' + a.day : '') + (a.bill ? ' (bill ' + a.bill + ')' : '')
+    + (a.text ? ' with this text: ' + JSON.stringify(a.text) : '');
 }
 
 // Compares one rule with one request. Returns what fits and the first things that do not.
