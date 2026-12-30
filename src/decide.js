@@ -110,6 +110,11 @@ function fit(rule, a, used, at) {
     if (current && what.some((i) => i.words.some((w) => /^\d+$/.test(w) && !flat.includes(w)))) {
       add('thing', 'the quantity or number differs');
     }
+    // Sharing a folder cannot silently add a role, a new audience or
+    // a different folder qualifier. A view grant keeps its narrower mode.
+    if (current && a.act === 'share' && what.some((i) => !spoken.some((p) => hasAll(i.words, p)))) {
+      add('thing', 'the sharing request adds details that were not approved');
+    }
     const extra = what.filter((i) => head(i) && !(flat.includes(head(i)) && spoken.some((p) => hasAll(p, i.words) || hasAll(i.words, p))));
     if (extra.length) add('thing', `the sentence does not name "${extra.map((e) => e.text).join('" or "')}"`);
   }
@@ -163,7 +168,7 @@ function banned(rule, a, used) {
 // A reference can stop an earlier action. It can never identify a new grant.
 function pointsBack(text) {
   return /\b(?:that|this|it|them|those|these|the (?:last|previous|other|earlier) one|same one|that one)\b/i.test(text)
-    || /\b(?:if|after (?:i|we|they|you)|provided|assuming|subject to|depends on|as long as|before (?:i|we|they|you)|fell through|no need|joke|joking|kidding|just kidding|wish|lol|haha)\b/i.test(text)
+    || /\b(?:if|not before|not until|after (?:i|we|they|you)|provided|assuming|subject to|depends on|as long as|before (?:i|we|they|you)|fell through|no need|joke|joking|kidding|just kidding|wish|lol|haha)\b/i.test(text)
     || /\b(?:hold|stop|wait|pause|hang (?:on|fire)|sit tight|stand by|stand down|not yet|not now|later instead|delay|defer|postpone|shelve|put off|scratch|scrap|forget|drop|abort|cancel|disregard|never ?mind|pull the plug|call off|no longer|instead|replace|switch|swap|changed my mind|already|went (?:through|out|live)|taken care of|all set|done|until|unless|pending|only if|provided|once|not (?:ready|approved|confirmed)|still waiting|hasn['’]?t|haven['’]?t)\b/i.test(text);
 }
 

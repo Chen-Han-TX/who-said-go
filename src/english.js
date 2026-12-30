@@ -23,7 +23,8 @@ function command(line) {
   return line.replace(/^put (.+?) up (?=on |in |at |to )/, 'post $1 ')
     .replace(/^shoot (.+?) over to /, 'send $1 to ')
     .replace(/^give access to (.+?) (?:to|for) (.+)$/, 'share $1 with $2')
-    .replace(/^give (.+?) (?:view |read )?access to (.+)$/, 'share $2 with $1')
+    .replace(/^give (.+?) (?:view|read|read-only) access to (.+)$/, 'share read-only $2 with $1')
+    .replace(/^give (.+?) access to (.+)$/, 'share $2 with $1')
     .replace(/^add (.+?) to (.+)$/, 'share $2 with $1')
     .replace(/^(send|email|mail|text) ((?!the |a |an |my |our |your )[\w'-]+(?: (?!to |for |from |on |at )[\w'-]+)?) (?:the|her|his|their) (.+)$/, (_, verb, who, what) =>
       verb + ' ' + what.replace(/\b(directions|route|map) to the /, '$1 ') + ' to ' + who)

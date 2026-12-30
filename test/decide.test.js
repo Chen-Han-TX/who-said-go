@@ -511,3 +511,21 @@ test('Otto asks about the exact action in natural English', () => {
     assert.equal(tryRequest([], { act, what, where, amount }, AT).decision.question, 'May Otto ' + expected + '?');
   }
 });
+
+test('a prerequisite verb does not narrow a general pause to a different action', () => {
+  const grant = 'Send the plan to Lee.';
+  for (const pause of ['Not until I get back.', 'Wait till Jo signs the contract.', 'Hold on until I get there.',
+    'Not before Lee gives the okay.', 'Wait for me to book the room.', 'Pause while I email the board.']) {
+    const d = tryRequest([grant, pause], { act: 'send', what: 'plan', where: 'Lee' }, AT).decision;
+    assert.notEqual(d.verdict, 'go', pause);
+  }
+});
+
+test('access to a named folder does not grant editing or access to another folder', () => {
+  const share = (what) => tryRequest(['Give Mina view access to the folder.'], { act: 'share', what, where: 'Mina' }, AT);
+  assert.equal(share('folder').sentences[0].rules[0].access, 'view');
+  assert.equal(share('folder').decision.verdict, 'go');
+  for (const wider of ['edit access to the folder', 'admin rights on folder', 'private folder']) {
+    assert.notEqual(share(wider).decision.verdict, 'go', wider);
+  }
+});

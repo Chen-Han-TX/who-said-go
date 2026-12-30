@@ -101,6 +101,17 @@ function readClause(clause, { now, heardBy, agents = [] }) {
   const quote = (part, m) => { rule.quotes[part] = m[0].trim(); };
   const has = (re) => re.test(clause);
 
+  // In "wait until Jo signs", signing is a prerequisite, not the
+  // action to pause. A named date can still supply a normal end date.
+  if (/^(?:(?:please|actually|just) )*(?:wait|hold on|hold off|hang on|sit tight|pause|not|stop)[, ]+(?:until|till?|before|unless|for|while|pending)\b/.test(clause)
+    && !new RegExp('^.*?\\buntil ' + DAY_WORDS + '[.!]*$').test(clause)) {
+    return { effect: 'hold', acts: [], needs: [], wide: true, quotes: { stop: clause } };
+  }
+  if (/^share read-only /.test(clause)) {
+    rule.access = 'view';
+    take(/\bread-only\b/);
+  }
+
   // Limits come out first, so their words are not mistaken for things.
   const once = take(/\b(just|only) (this|the|that) (one|once)\b|\b(just|only) once\b|\bthis once\b|\bone time( only)?\b|\bjust one\b|\bonly one\b/);
   if (once) { rule.count = 1; quote('count', once); }
@@ -345,6 +356,7 @@ export function inWords(rule) {
   const head = { allow: 'Allows', deny: 'Forbids', askfirst: 'Ask first before' }[rule.effect];
   const parts = [`${head} ${rule.acts.length === ACT_NAMES.length ? 'anything' : list(rule.acts.map((a) => VERB[a])) || 'anything'}`];
   for (const n of rule.needs) parts.push(`${n.role === 'where' ? 'to' : 'about'} "${list(n.either.map((e) => e.join(' ')))}"`);
+  if (rule.access === 'view') parts.push('view only');
   if (rule.over) parts.push(`above $${rule.limit}`);
   else if (rule.limit !== undefined) parts.push(`up to $${rule.limit} ${rule.per === 'each' ? 'each time' : 'in total'}`);
   if (rule.count) parts.push(rule.count === 1 ? 'one time only' : `${rule.count} times`);
